@@ -15,7 +15,7 @@ html, body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  font-family: "Manrope", system-ui, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
   background: #edf2f3;
 }
@@ -55,7 +55,7 @@ html, body {
 .view-switch button {
   width: 98px; height: 38px; border: 0; border-radius: 6px;
   background: transparent; color: #7a8791; cursor: pointer;
-  font: 700 12px "Manrope";
+  font: 700 12px system-ui, sans-serif;
 }
 .view-switch button.active { background: white; color: var(--ink); box-shadow: 0 2px 10px rgba(30,44,55,.08); }
 
@@ -88,7 +88,7 @@ main {
 .count-pill { min-width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
 
 .filters { display: flex; gap: 6px; align-items: start; padding: 4px 22px 0 26px; border-bottom: 1px solid #eef1f2; }
-.filter { height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; color: #87939c; cursor: pointer; font: 700 10px "Manrope"; }
+.filter { height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; color: #87939c; cursor: pointer; font: 700 10px system-ui, sans-serif; }
 .filter.active { background: #1d2a34; color: white; }
 
 .quake-list { overflow-y: auto; min-height: 0; }
@@ -116,7 +116,7 @@ main {
 
 .map-wrap { position: relative; min-width: 0; min-height: 0; }
 #map { width: 100%; height: 100%; background: #dde7e8; }
-.leaflet-container { font-family: "Manrope", sans-serif; }
+.leaflet-container { font-family: system-ui, sans-serif; }
 .leaflet-control-zoom { border: 0 !important; box-shadow: 0 5px 18px rgba(34,48,58,.12) !important; }
 .leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; color: #4e5d66 !important; }
 
@@ -136,7 +136,8 @@ main {
 .legend .orange { background: var(--orange); }
 .legend .red { background: var(--red); }
 .refresh-button { position: absolute; z-index: 500; right: 22px; top: 20px; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; background: rgba(255,255,255,.94); color: #64747e; cursor: pointer; font-size: 18px; box-shadow: 0 5px 18px rgba(34,48,58,.08); }
-.alert-open-button { position:absolute; z-index:500; right:72px; top:20px; min-width:94px; height:38px; display:flex; align-items:center; justify-content:center; gap:7px; padding:0 12px; border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.95); color:#53636e; font:700 10px "Manrope"; cursor:pointer; box-shadow:0 5px 18px rgba(34,48,58,.08); }
+.alert-open-button { position:absolute; z-index:500; right:72px; top:20px; min-width:94px; height:38px; display:flex; align-items:center; justify-content:center; gap:7px; padding:0 12px; border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.95); color:#53636e; font:700 10px system-ui, sans-serif; cursor:pointer; box-shadow:0 5px 18px rgba(34,48,58,.08); }
+.alert-open-button[hidden] { display: none; }
 .alert-open-button span:first-child { font-size:15px; }
 .alert-open-button .alert-exclamation { color:var(--red); font-size:16px; font-weight:800; line-height:1; }
 .error-banner { position:absolute; z-index:700; left:50%; bottom:24px; transform:translateX(-50%); background:#fff2f2; color:#9d3636; border:1px solid #f1bebe; border-radius:8px; padding:10px 14px; font-size:11px; }
@@ -149,10 +150,10 @@ main {
 .dialog-close { width:36px; height:36px; border:0; border-radius:50%; background:#f1f4f5; color:#687780; font-size:22px; cursor:pointer; }
 .dialog-intro { margin:16px 0 20px; color:#6f7d86; font-size:12px; line-height:1.6; }
 .email-label { display:block; margin-bottom:7px; color:#56646d; font-size:11px; font-weight:800; }
-#alertEmail { width:100%; height:44px; padding:0 12px; border:1px solid #dce3e6; border-radius:8px; outline:none; color:var(--ink); font:500 13px "Manrope"; }
+#alertEmail { width:100%; height:44px; padding:0 12px; border:1px solid #dce3e6; border-radius:8px; outline:none; color:var(--ink); font:500 13px system-ui, sans-serif; }
 #alertEmail:focus { border-color:#6f8b96; box-shadow:0 0 0 3px rgba(111,139,150,.13); }
 .magnitude-setting { margin-top:16px; }
-.magnitude-setting select { display:block; width:100%; height:44px; padding:0 12px; border:1px solid #dce3e6; border-radius:8px; background:white; color:var(--ink); font:500 13px "Manrope"; }
+.magnitude-setting select { display:block; width:100%; height:44px; padding:0 12px; border:1px solid #dce3e6; border-radius:8px; background:white; color:var(--ink); font:500 13px system-ui, sans-serif; }
 .magnitude-setting select:focus { border-color:#6f8b96; outline:none; box-shadow:0 0 0 3px rgba(111,139,150,.13); }
 .magnitude-setting small { display:block; margin-top:6px; color:#8b979e; font-size:10px; }
 .toggle-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 0; margin-top:4px; border-bottom:1px solid #edf0f1; cursor:pointer; }
@@ -163,7 +164,7 @@ main {
 .alert-status { min-height:32px; margin:14px 0 4px; padding:9px 10px; border-radius:7px; background:#edf8f2; color:#337354; font-size:10px; line-height:1.5; }
 .alert-status.warning { background:#fff6e8; color:#98641c; }
 .dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
-.dialog-actions button { min-height:40px; padding:0 15px; border-radius:7px; font:700 11px "Manrope"; cursor:pointer; }
+.dialog-actions button { min-height:40px; padding:0 15px; border-radius:7px; font:700 11px system-ui, sans-serif; cursor:pointer; }
 .button-secondary { border:1px solid #e1e6e8; background:white; color:#64727b; }
 .button-primary { border:1px solid #1d2a34; background:#1d2a34; color:white; }
 .button-primary:disabled { opacity:.55; cursor:wait; }

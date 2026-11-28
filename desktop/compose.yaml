@@ -1,0 +1,22 @@
+services:
+  app:
+    image: ufukb1903/earthquake_observation_center:latest
+    pull_policy: always
+    container_name: turkiye-deprem-gozlem
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: "8080"
+      ENABLE_EMAIL_ALERTS: "false"
+    ports:
+      - "${APP_HOST_PORT:-3000}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.50

@@ -11,10 +11,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght+400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -78,7 +75,7 @@
           <span><i class="orange"></i> M4–4.9</span>
           <span><i class="red"></i> M5+</span>
         </div>
-        <button id="alertOpenButton" class="alert-open-button" title="Deprem e-posta uyarısı ayarla">
+        <button id="alertOpenButton" class="alert-open-button" title="Deprem e-posta uyarısı ayarla" hidden>
           <span aria-hidden="true">✉</span><span class="alert-button-label">Uyarı Al</span><span class="alert-exclamation" aria-hidden="true">!</span>
         </button>
         <button id="refreshButton" class="refresh-button" title="Verileri yenile" aria-label="Verileri yenile">↻</button>
@@ -97,7 +94,7 @@
         </div>
         <p class="dialog-intro">Türkiye'de veya dünyada seçtiğiniz büyüklük eşiğine ulaşan yeni depremler için e-posta al.</p>
         <label class="email-label" for="alertEmail">Bildirim e-posta adresi</label>
-        <input id="alertEmail" name="email" type="email" autocomplete="email" value="buldukufuk@gmail.com" required />
+        <input id="alertEmail" name="email" type="email" autocomplete="email" value="" required />
         <div class="magnitude-setting">
           <label class="email-label" for="alertMinimumMagnitude">E-posta uyarısı eşiği</label>
           <select id="alertMinimumMagnitude" name="minimumMagnitude">
@@ -109,7 +106,7 @@
         </div>
         <label class="toggle-row" for="alertEnabled">
           <span><strong>E-posta uyarılarını etkinleştir</strong><small>Yeni depremler yaklaşık dakikada bir kontrol edilir.</small></span>
-          <input id="alertEnabled" name="enabled" type="checkbox" checked />
+          <input id="alertEnabled" name="enabled" type="checkbox" />
         </label>
         <p id="alertStatus" class="alert-status" role="status">Ayarlar kontrol ediliyor…</p>
         <div class="dialog-actions">
@@ -120,7 +117,7 @@
       </form>
     </dialog>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
     <script src="/app.js"></script>
   </body>
 </html>

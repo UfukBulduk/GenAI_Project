@@ -1,8 +1,12 @@
 import json
 import os
 import tempfile
+import threading
+import urllib.error
+import urllib.request
 from pathlib import Path
 from email.message import EmailMessage
+from http.server import ThreadingHTTPServer
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -10,7 +14,11 @@ from earthquake_server import (
     ALERT_MINIMUM_MAGNITUDE,
     USGS_URL,
     AlertMonitor,
+    EarthquakeDataCache,
+    EarthquakeRequestHandler,
+    configured_ports,
     deduplicate,
+    email_alerts_enabled,
     normalize_turkey_item,
     normalize_usgs_feature,
     send_alert_email,
@@ -169,6 +177,7 @@ class AlertSettingsTests(TestCase):
                 mailer=mailer,
                 clock=lambda: current_time,
             )
+            monitor.update_settings("reader@example.com", True, 5)
             monitor.scan_once()
             monitor.scan_once()
 
@@ -178,7 +187,7 @@ class AlertSettingsTests(TestCase):
                 {"TR", "WORLD"},
             )
             self.assertTrue(all(
-                call.args[1] == "buldukufuk@gmail.com"
+                call.args[1] == "reader@example.com"
                 for call in mailer.call_args_list
             ))
 
@@ -205,6 +214,73 @@ class AlertSettingsTests(TestCase):
             mailer.assert_not_called()
             self.assertFalse(monitor.public_status()["smtpConfigured"])
 
+
+class DeploymentConfigurationTests(TestCase):
+    def test_cloud_port_overrides_local_ports(self):
+        self.assertEqual(configured_ports({}), (3000, 3001))
+        self.assertEqual(configured_ports({"PORT": "8080"}), (8080,))
+        with self.assertRaises(ValueError):
+            configured_ports({"PORT": "70000"})
+
+    def test_email_alerts_are_disabled_by_environment(self):
+        self.assertFalse(email_alerts_enabled({"ENABLE_EMAIL_ALERTS": "false"}))
+        self.assertTrue(email_alerts_enabled({"ENABLE_EMAIL_ALERTS": "true"}))
+
+    @patch.dict(os.environ, {"ENABLE_EMAIL_ALERTS": "false"}, clear=True)
+    def test_public_status_hides_saved_recipient_when_alerts_are_disabled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings_path = Path(directory) / "settings.json"
+            settings_path.write_text(
+                json.dumps({"recipient": "private@example.com", "enabled": True}),
+                encoding="utf-8",
+            )
+            status = AlertMonitor(settings_path=settings_path).public_status()
+
+        self.assertFalse(status["alertsAvailable"])
+        self.assertEqual(status["recipient"], "")
+        self.assertNotIn("private@example.com", json.dumps(status))
+
+    def test_earthquake_cache_reuses_payload_until_ttl_expires(self):
+        clock = Mock(return_value=100)
+        fetcher = Mock(side_effect=[{"revision": 1}, {"revision": 2}])
+        cache = EarthquakeDataCache(fetcher=fetcher, ttl_seconds=45, clock=clock)
+
+        self.assertEqual(cache.get(), {"revision": 1})
+        clock.return_value = 144
+        self.assertEqual(cache.get(), {"revision": 1})
+        clock.return_value = 145
+        self.assertEqual(cache.get(), {"revision": 2})
+        self.assertEqual(fetcher.call_count, 2)
+
+    @patch.dict(os.environ, {"ENABLE_EMAIL_ALERTS": "false"}, clear=True)
+    def test_public_alert_settings_endpoint_is_disabled(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), EarthquakeRequestHandler)
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{server.server_port}/healthz"
+            ) as response:
+                self.assertEqual(
+                    json.loads(response.read().decode("utf-8")),
+                    {"status": "ok"},
+                )
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{server.server_port}/api/alerts/settings",
+                data=b'{"email":"reader@example.com","enabled":true}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(request)
+            self.assertEqual(error.exception.code, 503)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
+class AlertEmailTests(TestCase):
     @patch("earthquake_server.smtplib.SMTP")
     def test_alert_email_uses_tls_and_contains_earthquake_details(self, smtp_class):
         server = smtp_class.return_value.__enter__.return_value

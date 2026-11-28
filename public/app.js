@@ -25,6 +25,7 @@ const mapRegion = document.querySelector("#mapRegion");
 const mapSubline = document.querySelector("#mapSubline");
 const updatedAt = document.querySelector("#updatedAt");
 const errorBanner = document.querySelector("#errorBanner");
+const alertOpenButton = document.querySelector("#alertOpenButton");
 const alertDialog = document.querySelector("#alertDialog");
 const alertForm = document.querySelector("#alertForm");
 const alertStatus = document.querySelector("#alertStatus");
@@ -49,6 +50,12 @@ async function loadAlertSettings() {
     const response = await fetch("/api/alerts/status");
     if (!response.ok) throw new Error("Bildirim ayarları alınamadı.");
     const settings = await response.json();
+    if (!settings.alertsAvailable) {
+      alertOpenButton.hidden = true;
+      return;
+    }
+
+    alertOpenButton.hidden = false;
     document.querySelector("#alertEmail").value = settings.recipient;
     document.querySelector("#alertEnabled").checked = settings.enabled;
     document.querySelector("#alertMinimumMagnitude").value = String(settings.minimumMagnitude);
@@ -141,7 +148,7 @@ function renderMarkers() {
 
     const marker = L.marker([item.lat, item.lon], { icon })
       .bindTooltip(
-        `<b>M${item.mag.toFixed(1)}</b> · ${item.place}<br><small>${absoluteTime(item.time)} · Derinlik ${Math.round(item.depth)} km</small>`,
+        `<b>M${item.mag.toFixed(1)}</b> · ${escapeHtml(item.place)}<br><small>${absoluteTime(item.time)} · Derinlik ${Math.round(item.depth)} km</small>`,
         { direction: "top", offset: [0, -10], opacity: 1 }
       )
       .on("click", () => selectEvent(item.id));
@@ -244,7 +251,7 @@ document.querySelectorAll(".filter").forEach((button) => {
 });
 
 document.querySelector("#refreshButton").addEventListener("click", loadEarthquakes);
-document.querySelector("#alertOpenButton").addEventListener("click", () => alertDialog.showModal());
+alertOpenButton.addEventListener("click", () => alertDialog.showModal());
 document.querySelector("#closeAlertDialog").addEventListener("click", () => alertDialog.close());
 document.querySelector("#cancelAlertSettings").addEventListener("click", () => alertDialog.close());
 alertForm.addEventListener("submit", saveAlertSettings);

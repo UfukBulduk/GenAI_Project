@@ -1,0 +1,12 @@
+.git
+.gitignore
+.local-data
+.env
+.env.*
+.agents
+.aider-desk
+.vscode
+__pycache__
+*.py[cod]
+*.log
+docs

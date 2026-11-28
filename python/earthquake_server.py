@@ -23,11 +23,12 @@ USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.ge
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIRECTORY = PROJECT_ROOT / "public"
 ALERT_SETTINGS_PATH = PROJECT_ROOT / ".local-data" / "alert-settings.json"
-DEFAULT_RECIPIENT = "buldukufuk@gmail.com"
+DEFAULT_RECIPIENT = ""
 ALERT_MINIMUM_MAGNITUDE = 5.0
 ALERT_MINIMUM_MAGNITUDE_OPTIONS = (3.0, 4.0, 5.0)
 ALERT_POLL_INTERVAL_SECONDS = 60
 ALERT_FRESHNESS_MILLISECONDS = 15 * 60 * 1000
+EARTHQUAKE_CACHE_TTL_SECONDS = 45
 WEB_PORT = 3000
 MOBILE_PORT = 3001
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -36,6 +37,33 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 def within_turkey(latitude: float, longitude: float) -> bool:
     """Kabaca Türkiye sınırlarındaki koordinatları belirler."""
     return 35.7 <= latitude <= 42.2 and 25.5 <= longitude <= 45.2
+
+
+def email_alerts_enabled(environment: dict | None = None) -> bool:
+    """E-posta uyarılarının bu çalıştırmada kullanılabilir olup olmadığını döndürür."""
+    values = environment if environment is not None else os.environ
+    return values.get("ENABLE_EMAIL_ALERTS", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def configured_ports(environment: dict | None = None) -> tuple[int, ...]:
+    """Bulut PORT ayarlıysa tek port, yerel geliştirmede iki port döndürür."""
+    values = environment if environment is not None else os.environ
+    configured_port = values.get("PORT")
+    if configured_port is None:
+        return WEB_PORT, MOBILE_PORT
+
+    try:
+        port = int(configured_port)
+    except ValueError as error:
+        raise ValueError("PORT 1 ile 65535 arasında bir sayı olmalıdır.") from error
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT 1 ile 65535 arasında bir sayı olmalıdır.")
+    return (port,)
 
 
 def fetch_json(url: str, timeout: int = 10) -> dict:
@@ -179,6 +207,37 @@ def collect_earthquakes(
     }
 
 
+class EarthquakeDataCache:
+    """Birden fazla ziyaretçi için harici deprem sorgularını kısa süreli önbelleğe alır."""
+
+    def __init__(
+        self,
+        fetcher: Callable[[], dict] = collect_earthquakes,
+        ttl_seconds: int = EARTHQUAKE_CACHE_TTL_SECONDS,
+        clock: Callable[[], float] = time,
+    ):
+        self.fetcher = fetcher
+        self.ttl_seconds = ttl_seconds
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._cached_at = 0.0
+        self._payload: dict | None = None
+
+    def get(self) -> dict:
+        with self._lock:
+            now = self.clock()
+            if (
+                self._payload is None
+                or now - self._cached_at >= self.ttl_seconds
+            ):
+                self._payload = self.fetcher()
+                self._cached_at = now
+            return self._payload
+
+
+EARTHQUAKE_CACHE = EarthquakeDataCache()
+
+
 def smtp_settings(environment: dict | None = None) -> dict | None:
     """SMTP kimlik bilgileri tam ise gönderim yapılandırmasını döndürür."""
     values = environment if environment is not None else os.environ
@@ -262,7 +321,7 @@ class AlertMonitor:
         if not self.settings_path.exists():
             return {
                 "recipient": DEFAULT_RECIPIENT,
-                "enabled": True,
+                "enabled": False,
                 "minimumMagnitude": ALERT_MINIMUM_MAGNITUDE,
                 "sent_ids": [],
             }
@@ -288,10 +347,20 @@ class AlertMonitor:
         temporary_path.replace(self.settings_path)
 
     def public_status(self) -> dict:
+        if not email_alerts_enabled():
+            return {
+                "alertsAvailable": False,
+                "recipient": "",
+                "enabled": False,
+                "minimumMagnitude": ALERT_MINIMUM_MAGNITUDE,
+                "smtpConfigured": False,
+            }
+
         with self._lock:
             settings = self._read_settings()
         configured = smtp_settings() is not None
         return {
+            "alertsAvailable": True,
             "recipient": settings["recipient"],
             "enabled": settings["enabled"],
             "minimumMagnitude": settings["minimumMagnitude"],
@@ -322,6 +391,9 @@ class AlertMonitor:
         return self.public_status()
 
     def scan_once(self) -> None:
+        if not email_alerts_enabled():
+            return
+
         payload = collect_earthquakes(self.fetcher)
         current_time_ms = int(self.clock() * 1000)
 
@@ -393,8 +465,11 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         request_path = urlsplit(self.path).path
+        if request_path == "/healthz":
+            self.send_json({"status": "ok"})
+            return
         if request_path == "/api/earthquakes":
-            self.send_json(collect_earthquakes())
+            self.send_json(EARTHQUAKE_CACHE.get())
             return
         if request_path == "/api/alerts/status":
             self.send_json(ALERT_MONITOR.public_status())
@@ -404,6 +479,13 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
     def do_POST(self) -> None:
         if urlsplit(self.path).path != "/api/alerts/settings":
             self.send_error(404, "Not found")
+            return
+
+        if not email_alerts_enabled():
+            self.send_json(
+                {"error": "E-posta uyarıları bu dağıtımda devre dışı."},
+                status=503,
+            )
             return
 
         origin = self.headers.get("Origin")
@@ -455,19 +537,23 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     servers = [
-        ThreadingHTTPServer(("0.0.0.0", WEB_PORT), EarthquakeRequestHandler),
-        ThreadingHTTPServer(("0.0.0.0", MOBILE_PORT), EarthquakeRequestHandler),
+        (port, ThreadingHTTPServer(("0.0.0.0", port), EarthquakeRequestHandler))
+        for port in configured_ports()
     ]
-    print(f"Masaüstü web ekranı: http://localhost:{WEB_PORT}")
-    print(f"Mobil web ekranı: http://localhost:{MOBILE_PORT}")
-    ALERT_MONITOR.start()
+    if len(servers) == 1:
+        print(f"Uygulama: http://localhost:{servers[0][0]}")
+    else:
+        print(f"Masaüstü web ekranı: http://localhost:{WEB_PORT}")
+        print(f"Mobil web ekranı: http://localhost:{MOBILE_PORT}")
+    if email_alerts_enabled():
+        ALERT_MONITOR.start()
     server_threads = [
         threading.Thread(
             target=server.serve_forever,
             name=f"earthquake-http-{port}",
             daemon=True,
         )
-        for server, port in zip(servers, (WEB_PORT, MOBILE_PORT))
+        for port, server in servers
     ]
     for server_thread in server_threads:
         server_thread.start()
@@ -479,7 +565,7 @@ def main() -> None:
         print("\nSunucu durduruldu.")
     finally:
         ALERT_MONITOR.stop()
-        for server in servers:
+        for _, server in servers:
             server.shutdown()
             server.server_close()
 

@@ -98,11 +98,58 @@ SMTP parolasını kaynak koda veya GitHub'a eklemeyin. SMTP yapılandırması yo
 python -m unittest discover -s python -p "test_*.py"
 ```
 
+## Docker ile masaüstü ve mobil kullanım
+
+Docker Desktop kurulu Windows bilgisayarda depo klasöründe şu komutla en son imajı indirip uygulamayı başlatın; varsayılan tarayıcı otomatik açılır:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\desktop\start.ps1
+```
+
+Masaüstü adresi `http://localhost:3000`'dir. Telefon ve bilgisayar aynı Wi-Fi'dayken bilgisayardaki `ipconfig` çıktısından Wi-Fi **IPv4 Address** adresini bulun ve telefonda `http://<IPv4>:3000` adresini açın. Örneğin bilgisayarın IPv4 adresi `192.168.1.25` ise `http://192.168.1.25:3000` kullanın. Windows Güvenlik Duvarı sorarsa yalnızca **özel ağlarda** erişime izin verin; bu bağlantı internet üzerinden herkese açık değildir.
+
+Uygulamayı durdurmak için:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\desktop\stop.ps1
+```
+
+Docker Hub'da herkese açık imaj: [`ufukb1903/earthquake_observation_center`](https://hub.docker.com/r/ufukb1903/earthquake_observation_center). `latest` etiketi `amd64` ve `arm64` mimarilerinde indirilebilir. Önce indirmek için:
+
+```bash
+docker pull ufukb1903/earthquake_observation_center:latest
+```
+
+Docker kurulu diğer bilgisayarlarda şu komut imajı indirip çalıştırır; ardından tarayıcıdan `http://localhost:3000` açın:
+
+```bash
+docker run -d --name turkiye-deprem-gozlem --restart unless-stopped -p 3000:8080 ufukb1903/earthquake_observation_center:latest
+```
+
+Container imajı tek başına bilgisayarın tarayıcısını açamaz; Windows başlatıcı betiği bu adımı yapar. Mobil erişim için telefon ve bilgisayar aynı yerel ağa bağlı olmalıdır.
+
+### Docker Hub imajını yayımlama ve güncelleme
+
+Docker Hub image: [ufukb1903/earthquake_observation_center](https://hub.docker.com/r/ufukb1903/earthquake_observation_center). Kendi bilgisayarınızda `docker login -u ufukb1903` komutuyla oturum açın; parolayı kaynak koda veya sohbete koymayın. İlk sürüm, `tagname` ve `latest` etiketleriyle çoklu mimari (`amd64` ve `arm64`) yayımlandı. Yeni sürümleri göndermek için:
+
+```powershell
+docker buildx build --platform linux/amd64,linux/arm64 --tag ufukb1903/earthquake_observation_center:tagname --tag ufukb1903/earthquake_observation_center:latest --push .
+```
+
+Sonraki güncellemelerde bir sürüm etiketi oluşturmak ve `latest` etiketini yenilemek için Windows'tan `powershell -ExecutionPolicy Bypass -File .\desktop\publish.ps1 -Version 1.0.1` komutunu kullanın; sürüm numarasını artırın. Başlatıcı her çalıştırıldığında `latest` imajını Docker Hub'dan yeniler. Herkese açık image içindeki kod ve statik dosyalar indirilebilir imajdan çıkarılabilir; bu dağıtımda gizli kod veya parola bulunmaz.
+
+## Herkese açık dağıtım paketi
+
+İleride VPS ile internete açma seçeneği için [deploy/README.md](deploy/README.md) kılavuzuna bakın. Şu anki Docker masaüstü kullanımı uygulamayı buluta dağıtmaz; yalnızca yerel bilgisayarda ve aynı ağdaki cihazlarda erişime açar.
+
 ## Proje yapısı
 
 ```text
 GenAI_Project/
 ├── public/                 # Web/mobil arayüz ve PWA dosyaları
+├── deploy/                 # VPS için Docker Compose, Caddy ve dağıtım kılavuzu
+├── desktop/                # Yerel Docker başlatıcıları ve Docker Hub yayınlama betiği
+├── Dockerfile
 ├── python/
 │   ├── earthquake_server.py
 │   ├── test_earthquake_server.py
