@@ -129,3 +129,108 @@ git push -u origin main
 ## Lisans
 
 Bu proje için lisans henüz seçilmemiştir.
+
+## API yanıtı
+
+`GET /api/earthquakes` uç noktası aşağıdaki genel yapıda bir JSON nesnesi döndürür:
+
+```json
+{
+  "updatedAt": "2026-11-28T16:59:35.729Z",
+  "sources": {
+    "kandilli": true,
+    "usgs": true
+  },
+  "total": 78,
+  "turkeyCount": 42,
+  "data": [
+    {
+      "id": "tr-ornek",
+      "mag": 2.9,
+      "depth": 10,
+      "lat": 38.7613,
+      "lon": 44.4778,
+      "place": "TÜRKIYE-IRAN SINIR BÖLGESİ",
+      "time": 1795876093000,
+      "source": "Kandilli",
+      "country": "TR"
+    }
+  ]
+}
+```
+
+### Deprem nesnesi
+
+| Alan | Açıklama |
+|---|---|
+| `id` | Kaynak ve konum için oluşturulan benzersiz kayıt kimliği |
+| `mag` | Moment/büyüklük değeri |
+| `depth` | Depremin kilometre cinsinden derinliği |
+| `lat` | Enlem |
+| `lon` | Boylam |
+| `place` | Konum veya yakın yer adı |
+| `time` | Deprem zamanı, Unix milisaniye |
+| `source` | Kandilli veya USGS |
+| `country` | Türkiye için `TR`, diğerleri için `WORLD` |
+
+## Bileşenler
+
+### `server.js`
+
+- Yerel HTTP sunucusunu başlatır.
+- `/api/earthquakes` uç noktasını sunar.
+- Kandilli ve USGS feedlerini paralel olarak sorgular.
+- Kaynak verilerini aynı `earthquake` biçimine dönüştürür.
+- Yakın konum ve zamanlarda yinelenen kayıtları temizler.
+- `public` klasöründeki HTML, CSS ve JavaScript dosyalarını sunar.
+
+### `public/app.js`
+
+- Leaflet haritasını oluşturur.
+- OpenStreetMap katmanını ekler.
+- Türkiye ve dünya görünümünü yönetir.
+- Büyüklüğe göre işaretçi rengini ve boyutunu hesaplar.
+- Olay listesini, filtreleri ve canlı yenileme zamanlayıcısını çalıştırır.
+- Harita üzerindeki işaretçilere konum, büyüklük ve derinlik bilgisi ekler.
+
+### `public/styles.css`
+
+- Üst bilgi, veri paneli, harita ve kaynak göstergelerinin düzenini sağlar.
+- Masaüstü ve mobil görünüm için responsive davranış tanımlar.
+- Sarı, turuncu ve kırmızı işaretçi sınıflarını ve canlı puls animasyonunu içerir.
+
+## Kullanıcı deneyimi
+
+- Varsayılan görünüm Türkiye haritasını gösterir.
+- “Dünya” düğmesi dünya ölçekte son 24 saatlik USGS akışını açar.
+- Tüm, M3+, M4+ ve M5+ filtreleri hem listeyi hem harita işaretçilerini etkiler.
+- Liste öğesine veya harita işaretçisine tıklanması haritayı ilgili konuma odaklar.
+- Sağ üstteki yenile düğmesi canlı verileri beklemeden yeniler.
+- Otomatik yenileme 60 saniyede bir çalışır.
+
+## Sorun giderme
+
+### Port zaten kullanılıyor
+
+Windows PowerShell'de başka bir port kullanın:
+
+```powershell
+$env:PORT=8080
+npm start
+```
+
+### Harita görünmüyor
+
+1. İnternet bağlantısını kontrol edin.
+2. Tarayıcının `unpkg.com`, `tile.openstreetmap.org` ve harici API adreslerine erişebildiğinden emin olun.
+3. Chrome geliştirici konsolunda ağ hataları olup olmadığını inceleyin.
+4. `/api/earthquakes` adresinin JSON döndürdüğünü kontrol edin.
+
+### Veriler gelmiyor
+
+- `sources.kandilli` veya `sources.usgs` alanı `false` ise ilgili kaynak geçici olarak erişilemiyor olabilir.
+- Her iki kaynaktan da veri gelmiyorsa internet erişimini ve kaynaktaki yanıt durumunu doğrulayın.
+
+### Canlı veri kaynağı değişirse
+
+Kaynak alanları veya JSON formatı değiştiğinde `normalizeTurkeyItem` ve `normalizeUsgsFeature` fonksiyonlarında dönüşüm güncellemesi gerekir.
