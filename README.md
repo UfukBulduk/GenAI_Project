@@ -37,7 +37,7 @@ Uygulamanın masaüstü ve mobil görünümleri ile mobil bildirim ayarları:
 
 ### GitHub'dan Windows masaüstüne indirme
 
-PowerShell'de gityu kendi Windows kullanıcı klasörünüzün masaüstüne klonlayıp sunucuyu başlatın:
+PowerShell'de repo dosyasını kendi Windows kullanıcı klasörünüzün masaüstüne klonlayıp sunucuyu başlatın:
 
 ```powershell
 cd "$env:USERPROFILE\Desktop"
@@ -46,7 +46,7 @@ Set-Location "$env:USERPROFILE\Desktop\GenAI_Project"
 python python/earthquake_server.py
 ```
 
-gityu ZIP olarak indirdiyseniz veya önceden klonladıysanız, `cd` yolunu indirdiğiniz klasöre göre ayarlayın:
+repo dosyasını ZIP olarak indirdiyseniz veya önceden klonladıysanız, `cd` yolunu indirdiğiniz klasöre göre ayarlayın:
 
 <span style="color:#d1242f"><strong>Not: Aşağıdaki yoldaki username bölümünü kendi Windows kullanıcı adınızla değiştirin. Örneğin kullanıcı adınız Ayşe ise C:\Users\Ayşe\Desktop\GenAI_Project yolunu kullanın.</strong></span>
 
