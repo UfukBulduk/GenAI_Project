@@ -3,20 +3,31 @@
 from __future__ import annotations
 
 import json
-import mimetypes
-import sys
+import os
+import re
+import smtplib
+import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.message import EmailMessage
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from time import time
 from typing import Callable
+from urllib.parse import urlsplit
 
 
 KANDILLI_URL = "https://api.orhanaydogdu.com.tr/deprem/kandilli/live"
 USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIRECTORY = PROJECT_ROOT / "public"
+ALERT_SETTINGS_PATH = PROJECT_ROOT / ".local-data" / "alert-settings.json"
+DEFAULT_RECIPIENT = "buldukufuk@gmail.com"
+ALERT_MINIMUM_MAGNITUDE = 5.0
+ALERT_POLL_INTERVAL_SECONDS = 60
+ALERT_FRESHNESS_MILLISECONDS = 15 * 60 * 1000
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def within_turkey(latitude: float, longitude: float) -> bool:
@@ -165,6 +176,194 @@ def collect_earthquakes(
     }
 
 
+def smtp_settings(environment: dict | None = None) -> dict | None:
+    """SMTP kimlik bilgileri tam ise gönderim yapılandırmasını döndürür."""
+    values = environment if environment is not None else os.environ
+    username = values.get("SMTP_USERNAME", "")
+    password = values.get("SMTP_PASSWORD", "")
+    sender = values.get("SMTP_FROM") or username
+    host = values.get("SMTP_HOST", "")
+
+    if not all((host, username, password, sender)):
+        return None
+
+    try:
+        port = int(values.get("SMTP_PORT", "587"))
+    except ValueError:
+        return None
+    if not 1 <= port <= 65535:
+        return None
+
+    return {
+        "host": host,
+        "port": port,
+        "username": username,
+        "password": password,
+        "sender": sender,
+    }
+
+
+def send_alert_email(event: dict, recipient: str, settings: dict) -> None:
+    """Bir deprem uyarısını TLS üzerinden SMTP ile gönderir."""
+    message = EmailMessage()
+    message["Subject"] = f"Deprem uyarısı: M{event['mag']:.1f} - {event['place']}"
+    message["From"] = settings["sender"]
+    message["To"] = recipient
+    message.set_content(
+        "Türkiye Deprem Gözlem Merkezi deprem uyarısı\n\n"
+        f"Büyüklük: M{event['mag']:.1f}\n"
+        f"Konum: {event['place']}\n"
+        f"Bölge: {'Türkiye' if event['country'] == 'TR' else 'Dünya'}\n"
+        f"Derinlik: {event['depth']:.1f} km\n"
+        f"Kaynak: {event['source']}\n"
+        f"Zaman (UTC): {datetime.fromtimestamp(event['time'] / 1000, timezone.utc).isoformat()}\n"
+    )
+
+    if settings["port"] == 465:
+        with smtplib.SMTP_SSL(
+            settings["host"], settings["port"], timeout=15
+        ) as server:
+            server.login(settings["username"], settings["password"])
+            server.send_message(message)
+        return
+
+    with smtplib.SMTP(settings["host"], settings["port"], timeout=15) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
+        server.login(settings["username"], settings["password"])
+        server.send_message(message)
+
+
+class AlertMonitor:
+    """Ayarları saklar ve yeni M5+ depremlerini e-posta ile bildirir."""
+
+    def __init__(
+        self,
+        settings_path: Path = ALERT_SETTINGS_PATH,
+        fetcher: Callable[[str], dict] = fetch_json,
+        mailer: Callable[[dict, str, dict], None] = send_alert_email,
+        interval: int = ALERT_POLL_INTERVAL_SECONDS,
+        clock: Callable[[], float] = time,
+    ):
+        self.settings_path = settings_path
+        self.fetcher = fetcher
+        self.mailer = mailer
+        self.interval = interval
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def _read_settings(self) -> dict:
+        if not self.settings_path.exists():
+            return {
+                "recipient": DEFAULT_RECIPIENT,
+                "enabled": True,
+                "sent_ids": [],
+            }
+
+        with self.settings_path.open("r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+        settings.setdefault("recipient", DEFAULT_RECIPIENT)
+        settings.setdefault("enabled", False)
+        settings.setdefault("sent_ids", [])
+        return settings
+
+    def _write_settings(self, settings: dict) -> None:
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = self.settings_path.with_suffix(".tmp")
+        with temporary_path.open("w", encoding="utf-8") as settings_file:
+            json.dump(settings, settings_file, ensure_ascii=False)
+        temporary_path.replace(self.settings_path)
+
+    def public_status(self) -> dict:
+        with self._lock:
+            settings = self._read_settings()
+        configured = smtp_settings() is not None
+        return {
+            "recipient": settings["recipient"],
+            "enabled": settings["enabled"],
+            "minimumMagnitude": ALERT_MINIMUM_MAGNITUDE,
+            "smtpConfigured": configured,
+        }
+
+    def update_settings(self, recipient: str, enabled: bool) -> dict:
+        normalized_recipient = recipient.strip()
+        if not EMAIL_PATTERN.fullmatch(normalized_recipient):
+            raise ValueError("Geçerli bir e-posta adresi girin.")
+
+        with self._lock:
+            settings = self._read_settings()
+            settings["recipient"] = normalized_recipient
+            settings["enabled"] = bool(enabled)
+            self._write_settings(settings)
+        return self.public_status()
+
+    def scan_once(self) -> None:
+        payload = collect_earthquakes(self.fetcher)
+        current_time_ms = int(self.clock() * 1000)
+
+        with self._lock:
+            settings = self._read_settings()
+            if not settings["enabled"]:
+                return
+
+            mail_configuration = smtp_settings()
+            if mail_configuration is None:
+                print("[ALERT] SMTP yapılandırması eksik; e-posta gönderilmedi.")
+                return
+
+            sent_ids = set(settings["sent_ids"])
+            for event in payload["data"]:
+                event_id = event["id"]
+                age = current_time_ms - event["time"]
+                if (
+                    event["mag"] < ALERT_MINIMUM_MAGNITUDE
+                    or event_id in sent_ids
+                    or age < 0
+                    or age > ALERT_FRESHNESS_MILLISECONDS
+                ):
+                    continue
+
+                try:
+                    self.mailer(event, settings["recipient"], mail_configuration)
+                except (OSError, smtplib.SMTPException) as error:
+                    print(f"[ALERT] {event_id} e-postası gönderilemedi: {error}")
+                    continue
+
+                sent_ids.add(event_id)
+                settings["sent_ids"] = list(sent_ids)[-500:]
+                self._write_settings(settings)
+
+    def _run(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                self.scan_once()
+            except Exception as error:
+                print(f"[ALERT] Deprem kontrolü başarısız: {error}")
+            self._stop_event.wait(self.interval)
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run,
+            name="earthquake-alert-monitor",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._thread:
+            self._thread.join(timeout=2)
+
+
+ALERT_MONITOR = AlertMonitor()
+
+
 class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
     """Statik dosyaları ve deprem API uç noktasını sunar."""
 
@@ -172,14 +371,45 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(PUBLIC_DIRECTORY), **kwargs)
 
     def do_GET(self) -> None:
-        if self.path.split("?", 1)[0] == "/api/earthquakes":
+        request_path = urlsplit(self.path).path
+        if request_path == "/api/earthquakes":
             self.send_json(collect_earthquakes())
+            return
+        if request_path == "/api/alerts/status":
+            self.send_json(ALERT_MONITOR.public_status())
             return
         super().do_GET()
 
-    def send_json(self, payload: dict) -> None:
+    def do_POST(self) -> None:
+        if urlsplit(self.path).path != "/api/alerts/settings":
+            self.send_error(404, "Not found")
+            return
+
+        origin = self.headers.get("Origin")
+        if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+            self.send_error(403, "Cross-origin settings updates are not allowed")
+            return
+
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+            if content_length <= 0 or content_length > 4096:
+                self.send_error(400, "Invalid request body size")
+                return
+
+            request_body = json.loads(self.rfile.read(content_length).decode("utf-8"))
+            if not isinstance(request_body, dict):
+                raise ValueError("Ayarlar JSON nesnesi olmalıdır.")
+            recipient = request_body.get("recipient", "")
+            enabled = request_body.get("enabled")
+            if not isinstance(recipient, str) or not isinstance(enabled, bool):
+                raise ValueError("Alıcı adresi ve etkinlik bilgisi gerekli.")
+            self.send_json(ALERT_MONITOR.update_settings(recipient, enabled))
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+            self.send_json({"error": str(error)}, status=400)
+
+    def send_json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
@@ -191,14 +421,16 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    port = int(__import__("os").environ.get("PORT", "3000"))
+    port = int(os.environ.get("PORT", "3000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), EarthquakeRequestHandler)
     print(f"Python deprem uygulaması: http://localhost:{port}")
+    ALERT_MONITOR.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nSunucu durduruldu.")
     finally:
+        ALERT_MONITOR.stop()
         server.server_close()
 
 

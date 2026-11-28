@@ -2,8 +2,15 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f8fafb" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Deprem Merkezi" />
     <title>Deprem Gözlem Merkezi</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght+400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -71,10 +78,38 @@
           <span><i class="orange"></i> M4–4.9</span>
           <span><i class="red"></i> M5+</span>
         </div>
+        <button id="alertOpenButton" class="alert-open-button" title="E-posta uyarılarını ayarla">
+          <span aria-hidden="true">✉</span><span class="alert-button-label">Uyarılar</span>
+        </button>
         <button id="refreshButton" class="refresh-button" title="Verileri yenile" aria-label="Verileri yenile">↻</button>
         <div id="errorBanner" class="error-banner" hidden></div>
       </section>
     </main>
+
+    <dialog id="alertDialog" class="alert-dialog">
+      <form id="alertForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">BİLDİRİM AYARLARI</span>
+            <h2>Deprem e-posta uyarısı</h2>
+          </div>
+          <button type="button" id="closeAlertDialog" class="dialog-close" aria-label="Kapat">×</button>
+        </div>
+        <p class="dialog-intro">Türkiye'de veya dünyada M5 ve üzeri yeni bir deprem algılanırsa e-posta gönder.</p>
+        <label class="email-label" for="alertEmail">Bildirim e-posta adresi</label>
+        <input id="alertEmail" name="email" type="email" autocomplete="email" value="buldukufuk@gmail.com" required />
+        <label class="toggle-row" for="alertEnabled">
+          <span><strong>E-posta uyarılarını etkinleştir</strong><small>Yeni depremler yaklaşık dakikada bir kontrol edilir.</small></span>
+          <input id="alertEnabled" name="enabled" type="checkbox" checked />
+        </label>
+        <p id="alertStatus" class="alert-status" role="status">Ayarlar kontrol ediliyor…</p>
+        <div class="dialog-actions">
+          <button type="button" id="cancelAlertSettings" class="button-secondary">Vazgeç</button>
+          <button type="submit" class="button-primary">Ayarları kaydet</button>
+        </div>
+        <p class="dialog-note">E-posta için sunucuda SMTP yapılandırması gerekir. Alıcı adresi uygulama sunucusunda saklanır; SMTP parolası yalnızca sunucu ortamında tutulur.</p>
+      </form>
+    </dialog>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="/app.js"></script>

@@ -25,6 +25,62 @@ const mapRegion = document.querySelector("#mapRegion");
 const mapSubline = document.querySelector("#mapSubline");
 const updatedAt = document.querySelector("#updatedAt");
 const errorBanner = document.querySelector("#errorBanner");
+const alertDialog = document.querySelector("#alertDialog");
+const alertForm = document.querySelector("#alertForm");
+const alertStatus = document.querySelector("#alertStatus");
+
+function showAlertStatus(settings) {
+  if (!settings.smtpConfigured) {
+    alertStatus.textContent = "SMTP yapılandırması yok. E-posta göndermek için sunucu ayarlarını tamamlayın.";
+    alertStatus.classList.add("warning");
+    return;
+  }
+
+  alertStatus.classList.remove("warning");
+  alertStatus.textContent = settings.enabled
+    ? `Uyarılar açık · ${settings.recipient} · M${settings.minimumMagnitude}+`
+    : "E-posta uyarıları kapalı.";
+}
+
+async function loadAlertSettings() {
+  try {
+    const response = await fetch("/api/alerts/status");
+    if (!response.ok) throw new Error("Bildirim ayarları alınamadı.");
+    const settings = await response.json();
+    document.querySelector("#alertEmail").value = settings.recipient;
+    document.querySelector("#alertEnabled").checked = settings.enabled;
+    showAlertStatus(settings);
+  } catch (error) {
+    alertStatus.textContent = error.message;
+    alertStatus.classList.add("warning");
+  }
+}
+
+async function saveAlertSettings(event) {
+  event.preventDefault();
+  const submitButton = alertForm.querySelector('[type="submit"]');
+  submitButton.disabled = true;
+  alertStatus.textContent = "Ayarlar kaydediliyor…";
+
+  try {
+    const response = await fetch("/api/alerts/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recipient: document.querySelector("#alertEmail").value,
+        enabled: document.querySelector("#alertEnabled").checked,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Ayarlar kaydedilemedi.");
+    showAlertStatus(result);
+  } catch (error) {
+    alertStatus.textContent = error.message;
+    alertStatus.classList.add("warning");
+  } finally {
+    submitButton.disabled = false;
+  }
+}
 
 function severity(mag) {
   if (mag >= 5) return "high";
@@ -184,6 +240,17 @@ document.querySelectorAll(".filter").forEach((button) => {
 });
 
 document.querySelector("#refreshButton").addEventListener("click", loadEarthquakes);
+document.querySelector("#alertOpenButton").addEventListener("click", () => alertDialog.showModal());
+document.querySelector("#closeAlertDialog").addEventListener("click", () => alertDialog.close());
+document.querySelector("#cancelAlertSettings").addEventListener("click", () => alertDialog.close());
+alertForm.addEventListener("submit", saveAlertSettings);
 
 loadEarthquakes();
+loadAlertSettings();
 setInterval(loadEarthquakes, 60000);
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch((error) => {
+    console.warn("Çevrimdışı uygulama desteği başlatılamadı:", error);
+  });
+}

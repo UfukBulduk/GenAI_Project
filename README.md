@@ -143,6 +143,8 @@ python python/earthquake_server.py
 
 Ayrıntılar: [Python sürümü README](python/README-PYTHON.md)
 
+Python sürümünde iPhone/iPad ana ekran desteği ve kullanıcı tarafından değiştirilebilen M5+ e-posta uyarısı bulunur. E-posta gönderimi için SMTP ortam değişkenleri gerekir; yapılandırma ve iOS yerel ağ erişim adımları Python README dosyasında açıklanmıştır.
+
 ## API yanıtı
 
 `GET /api/earthquakes` uç noktası aşağıdaki genel yapıda bir JSON nesnesi döndürür:
