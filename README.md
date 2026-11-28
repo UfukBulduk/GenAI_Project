@@ -130,7 +130,7 @@ Container imajı tek başına bilgisayarın tarayıcısını açamaz; Windows ba
 
 ### Docker Hub imajını yayımlama ve güncelleme
 
-Docker Hub image: [ufukb1903/earthquake_observation_center](https://hub.docker.com/r/ufukb1903/earthquake_observation_center). Kendi bilgisayarınızda `docker login -u ufukb1903` komutuyla oturum açın; parolayı kaynak koda veya sohbete koymayın. İlk sürüm, `tagname` ve `latest` etiketleriyle çoklu mimari (`amd64` ve `arm64`) yayımlandı. Yeni sürümleri göndermek için:
+Docker Hub image: [ufukb1903/earthquake_observation_center](https://hub.docker.com/r/ufukb1903/earthquake_observation_center). İlk sürüm, `tagname` ve `latest` etiketleriyle çoklu mimari (`amd64` ve `arm64`) yayımlandı. Yeni sürümleri göndermek için:
 
 ```powershell
 docker buildx build --platform linux/amd64,linux/arm64 --tag ufukb1903/earthquake_observation_center:tagname --tag ufukb1903/earthquake_observation_center:latest --push .
