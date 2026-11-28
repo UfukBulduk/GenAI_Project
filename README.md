@@ -63,7 +63,14 @@ Sunucu tek komutla başlar ve aynı Python uygulamasını iki sabit portta sunar
 | Masaüstü web | `http://localhost:3000` |
 | Mobil web | `http://localhost:3001` |
 
-Telefonu bilgisayarla aynı Wi-Fi ağına bağlayın. iPhone/iPad Safari'de `http://BILGISAYAR-IP-ADRESI:3001` adresini açın. Bilgisayarın yerel IP adresini Windows'ta `ipconfig` komutuyla öğrenebilirsiniz. Ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin.
+### Telefonda mobil ekranı açma
+
+1. Bilgisayarda `python python/earthquake_server.py` komutunu çalıştırın. Sunucu penceresini açık bırakın.
+2. Bilgisayarda yeni bir PowerShell penceresi açıp `ipconfig` yazın. Aktif **Wi-Fi** bölümündeki **IPv4 Address (IPv4 Adresi)** satırını bulun. Örneğin `192.168.1.88`. **Default Gateway** veya **IPv6 Address** satırını kullanmayın.
+3. Telefonu bilgisayarla aynı Wi-Fi ağına bağlayın.
+4. Telefonda Safari veya Chrome'u açıp şu adresi yazın: `http://192.168.1.88:3001`. Örnekteki `192.168.1.88` yerine bilgisayarınızda bulduğunuz IPv4 adresini yazın.
+
+Örnek: IPv4 adresiniz `192.168.1.25` ise telefonda `http://192.168.1.25:3001` adresini açın. Sayfa açılmazsa sunucu penceresinin hâlâ açık olduğunu, telefon ve bilgisayarın aynı Wi-Fi'da olduğunu ve Windows Güvenlik Duvarı'nın 3001 portuna izin verdiğini kontrol edin. iPhone/iPad'de uygulamayı ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin.
 
 ## E-posta deprem uyarıları
 

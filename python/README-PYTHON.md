@@ -33,13 +33,13 @@ PowerShell'deki `$env:USERPROFILE` değişkeni kullanıcı klasörünüzü otoma
 
 ## iPhone veya iPad'de açma
 
-1. Bilgisayar ve telefonun aynı Wi-Fi ağına bağlı olduğundan emin olun.
-2. Sunucuyu bilgisayarda çalışır durumda bırakın.
-3. Windows'ta `ipconfig` komutuyla bilgisayarın yerel IPv4 adresini bulun.
-4. iPhone/iPad Safari'de `http://BILGISAYAR-IP-ADRESI:3001` adresini açın. Örnek: `http://192.168.1.25:3001`.
-5. Ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin.
+1. Bilgisayarda `python python/earthquake_server.py` komutunu çalıştırın ve bu pencereyi açık bırakın.
+2. Bilgisayarda yeni bir PowerShell penceresi açıp `ipconfig` yazın.
+3. Aktif **Wi-Fi** bölümünde **IPv4 Address (IPv4 Adresi)** satırını bulun. Örnek adres: `192.168.1.88`. **Default Gateway** veya **IPv6 Address** satırını kullanmayın.
+4. Telefonu bilgisayarla aynı Wi-Fi ağına bağlayın.
+5. iPhone/iPad Safari'de veya Android Chrome'da `http://192.168.1.88:3001` adresini açın. `192.168.1.88` yerine bilgisayarınızın IPv4 adresini yazın. Örneğin adresiniz `192.168.1.25` ise `http://192.168.1.25:3001` kullanın.
 
-Bilgisayarın güvenlik duvarı yerel ağdan 3001 portuna erişime izin vermelidir. Web ekranı bilgisayarda 3000 portunda çalışır; mobil arayüz için farklı bir sunucu kurulumu gerekmez.
+Sayfa açılmazsa sunucu penceresinin açık olduğunu, telefon ve bilgisayarın aynı Wi-Fi'da olduğunu ve Windows Güvenlik Duvarı'nın 3001 portuna izin verdiğini kontrol edin. iPhone/iPad'de ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin. Masaüstü web ekranı bilgisayarda `http://localhost:3000` adresindedir.
 
 ## E-posta uyarıları
 
