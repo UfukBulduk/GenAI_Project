@@ -28,6 +28,8 @@ ALERT_MINIMUM_MAGNITUDE = 5.0
 ALERT_MINIMUM_MAGNITUDE_OPTIONS = (3.0, 4.0, 5.0)
 ALERT_POLL_INTERVAL_SECONDS = 60
 ALERT_FRESHNESS_MILLISECONDS = 15 * 60 * 1000
+WEB_PORT = 3000
+MOBILE_PORT = 3001
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -452,17 +454,34 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    port = int(os.environ.get("PORT", "3000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), EarthquakeRequestHandler)
-    print(f"Python deprem uygulaması: http://localhost:{port}")
+    servers = [
+        ThreadingHTTPServer(("0.0.0.0", WEB_PORT), EarthquakeRequestHandler),
+        ThreadingHTTPServer(("0.0.0.0", MOBILE_PORT), EarthquakeRequestHandler),
+    ]
+    print(f"Masaüstü web ekranı: http://localhost:{WEB_PORT}")
+    print(f"Mobil web ekranı: http://localhost:{MOBILE_PORT}")
     ALERT_MONITOR.start()
+    server_threads = [
+        threading.Thread(
+            target=server.serve_forever,
+            name=f"earthquake-http-{port}",
+            daemon=True,
+        )
+        for server, port in zip(servers, (WEB_PORT, MOBILE_PORT))
+    ]
+    for server_thread in server_threads:
+        server_thread.start()
+
     try:
-        server.serve_forever()
+        for server_thread in server_threads:
+            server_thread.join()
     except KeyboardInterrupt:
         print("\nSunucu durduruldu.")
     finally:
         ALERT_MONITOR.stop()
-        server.server_close()
+        for server in servers:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

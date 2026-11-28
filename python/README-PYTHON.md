@@ -1,42 +1,26 @@
-# Türkiye Deprem Gözlem Merkezi - Python sürümü
+# Python web ve mobil uygulaması
 
-Bu sürüm mevcut Node.js sunucusunun yerini almadan, aynı canlı deprem ekranını Python backend ile sunar.
+Bu depoda yalnızca Python sunucusu ve onun web/mobil arayüzü bulunur. Masaüstü web ve mobil ekran aynı Python uygulamasıyla iki sabit porttan sunulur:
 
-## Fark
-
-- HTTP sunucusu `python/earthquake_server.py` içindedir.
-- Harici Python bağımlılığı gerektirmez; `http.server`, `urllib` ve `json` standart kütüphanelerini kullanır.
-- Mevcut `public/` arayüzünü aynı adreste sunar.
-- Kandilli ve USGS verileri Python tarafında normalize edilir.
-- Telefona ve iOS ana ekranına uyumlu web uygulaması, PWA manifesti ve uygulama simgesi içerir.
-- Türkiye veya dünyada kullanıcı eşiğini aşan yeni depremler için SMTP ile e-posta uyarısı gönderir.
-- Ana `main` dalındaki Node.js sürümü değiştirilmez.
-
-## Ekran görüntüleri
-
-Python sürümünün çalışan masaüstü ve mobil ekranları:
-
-<p align="center">
-  <img src="../docs/screenshots/python-web-desktop.png" alt="Deprem Gözlem Merkezi masaüstü web ekranı" width="900">
-</p>
-<p align="center">
-  <img src="../docs/screenshots/python-mobile.png" alt="Deprem Gözlem Merkezi mobil ekranı" width="320">
-</p>
+| Ekran | Adres |
+|---|---|
+| Web | `http://localhost:3000` |
+| Mobil | `http://localhost:3001` |
 
 ## Kurulum
 
-Python 3.9 veya üzeri gereklidir.
+Python 3.9 veya üzeri gerekir. Python bağımlılıklarını ayrıca kurmanız gerekmez.
 
-GitHub'dan Python sürümünü masaüstünüze indirmek için Windows PowerShell'de:
+Windows PowerShell'de GitHub deposunu masaüstünüze klonlayıp sunucuyu başlatın:
 
 ```powershell
 cd "$env:USERPROFILE\Desktop"
-git clone --branch python-version https://github.com/UfukBulduk/GenAI_Project.git GenAI_Project
+git clone --branch main https://github.com/UfukBulduk/GenAI_Project.git GenAI_Project
 Set-Location "$env:USERPROFILE\Desktop\GenAI_Project"
 python python/earthquake_server.py
 ```
 
-Depoyu önceden indirdiyseniz:
+Depoyu önceden indirdiyseniz klasör yolunu kullanın:
 
 <span style="color:#d1242f"><strong>Not: Aşağıdaki yoldaki username bölümünü kendi Windows kullanıcı adınızla değiştirin. Örneğin kullanıcı adınız Ayşe ise C:\Users\Ayşe\Desktop\GenAI_Project yazın.</strong></span>
 
@@ -45,48 +29,23 @@ cd C:\Users\username\Desktop\GenAI_Project
 python python/earthquake_server.py
 ```
 
-PowerShell'de `$env:USERPROFILE` kullanmak kullanıcı klasörünüzü otomatik bulur; bu nedenle yukarıdaki `git clone` adımları için kullanıcı adını değiştirmeniz gerekmez.
+PowerShell'deki `$env:USERPROFILE` değişkeni kullanıcı klasörünüzü otomatik bulur; GitHub'dan klonlama adımlarında username değişikliği gerekmez.
 
-Ekran:
+## iPhone veya iPad'de açma
 
-```text
-http://localhost:3000
-```
+1. Bilgisayar ve telefonun aynı Wi-Fi ağına bağlı olduğundan emin olun.
+2. Sunucuyu bilgisayarda çalışır durumda bırakın.
+3. Windows'ta `ipconfig` komutuyla bilgisayarın yerel IPv4 adresini bulun.
+4. iPhone/iPad Safari'de `http://BILGISAYAR-IP-ADRESI:3001` adresini açın. Örnek: `http://192.168.1.25:3001`.
+5. Ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin.
 
-API:
-
-```text
-http://localhost:3000/api/earthquakes
-```
-
-Farklı port:
-
-```powershell
-$env:PORT=8080
-python python/earthquake_server.py
-```
-
-## iPhone veya iPad'de kullanma
-
-1. Bilgisayar ve iPhone/iPad'i aynı Wi-Fi ağına bağlayın.
-2. Sunucuyu bilgisayarınızda başlatın. Port 3000 doluysa örneğin 3001 kullanın:
-
-   ```powershell
-   $env:PORT=3001
-   python python/earthquake_server.py
-   ```
-
-3. Windows'ta `ipconfig` komutuyla Wi-Fi adaptörünün IPv4 adresini bulun.
-4. iPhone/iPad'deki Safari'de `http://BILGISAYAR-IP-ADRESI:3001` adresini açın. Örnek: `http://192.168.1.25:3001`.
-5. Ana ekrana eklemek için Safari'nin Paylaş menüsünden **Ana Ekrana Ekle**'yi seçin.
-
-Sunucu çalıştığı sürece site iOS cihazında erişilebilir olur. Bilgisayarın güvenlik duvarı yerel ağdan seçilen porta erişime izin vermelidir. İnternetten herkese açık erişim için bu geliştirme sunucusunu doğrudan yayımlamayın; HTTPS ve uygun bir production sunucusu kullanın.
+Bilgisayarın güvenlik duvarı yerel ağdan 3001 portuna erişime izin vermelidir. Web ekranı bilgisayarda 3000 portunda çalışır; mobil arayüz için farklı bir sunucu kurulumu gerekmez.
 
 ## E-posta uyarıları
 
-Ekrandaki zarf düğmesinden alıcı adresini, uyarı eşiğini (M3+, M4+ veya M5+) seçin ve uyarıları açıp kapatın. Varsayılan alıcı `buldukufuk@gmail.com`, eşik M5.0'dır. Seçilen eşik ve gönderilmiş olay kimlikleri Git dışında tutulan `.local-data/alert-settings.json` dosyasına yazılır.
+Web ve mobil ekrandaki **Uyarı Al** düğmesinden alıcı adresini ve M3+, M4+ veya M5+ eşiğini seçin. “+” işareti seçilen büyüklük ve üzerindeki depremleri kapsar.
 
-Gönderim için SMTP sağlayıcısının bilgileri Python sunucusu başlatılmadan önce ortam değişkenleri olarak tanımlanmalıdır. Örnek Gmail SMTP yapılandırması:
+E-posta teslimi için sunucuyu başlatmadan önce SMTP ortam değişkenlerini tanımlayın:
 
 ```powershell
 $env:SMTP_HOST="smtp.gmail.com"
@@ -94,35 +53,13 @@ $env:SMTP_PORT="587"
 $env:SMTP_USERNAME="gonderen@gmail.com"
 $env:SMTP_PASSWORD="GMAIL_UYGULAMA_SIFRESI"
 $env:SMTP_FROM="gonderen@gmail.com"
-$env:PORT="3001"
 python python/earthquake_server.py
 ```
 
-Gmail için normal hesap parolası yerine Google hesabından oluşturulan uygulama şifresi kullanılmalıdır. SMTP parolasını kaynak koduna, README'ye veya Git deposuna eklemeyin. Bu bilgiler yalnızca sunucuyu çalıştıran bilgisayardaki ortam değişkenlerinde tutulmalıdır.
+Gmail'de normal parola yerine uygulama şifresi kullanın. SMTP parolasını kaynak koda veya GitHub'a eklemeyin. SMTP yapılandırması yoksa tercihler kaydedilebilir ancak e-posta gönderilemez. Alıcı ve eşik `.local-data/alert-settings.json` dosyasında Git dışında saklanır.
 
-Sunucu çalışırken deprem akışı dakikada bir kontrol edilir. Yeni ve son 15 dakika içinde gerçekleşmiş, kullanıcının seçtiği eşiğe (M3+, M4+ veya M5+) ulaşan olaylar Türkiye ve dünya için e-posta ile gönderilir. Sunucunun sürekli çalışması gerekir; SMTP bilgileri eksik veya hatalıysa uyarı durumu ekranda gösterilir ve gönderim sunucu günlüğüne yazılır. Sunucu kapalıyken yeni olaylar için e-posta kontrolü yapılamaz.
-
-## Test
+## Testler
 
 ```powershell
 python -m unittest discover -s python -p "test_*.py"
-```
-
-## Dosyalar
-
-```text
-python/
-├── earthquake_server.py
-├── test_earthquake_server.py
-└── README-PYTHON.md
-public/
-├── index.html
-├── app.js
-├── styles.css
-├── manifest.webmanifest
-├── icon.svg
-├── icon-180.png
-├── icon-192.png
-├── icon-512.png
-└── sw.js
 ```
