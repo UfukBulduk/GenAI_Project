@@ -12,14 +12,40 @@ Bu sürüm mevcut Node.js sunucusunun yerini almadan, aynı canlı deprem ekran�
 - Türkiye veya dünyada kullanıcı eşiğini aşan yeni depremler için SMTP ile e-posta uyarısı gönderir.
 - Ana `main` dalındaki Node.js sürümü değiştirilmez.
 
+## Ekran görüntüleri
+
+Python sürümünün çalışan masaüstü ve mobil ekranları:
+
+<p align="center">
+  <img src="../docs/screenshots/python-web-desktop.png" alt="Deprem Gözlem Merkezi masaüstü web ekranı" width="900">
+</p>
+<p align="center">
+  <img src="../docs/screenshots/python-mobile.png" alt="Deprem Gözlem Merkezi mobil ekranı" width="320">
+</p>
+
 ## Kurulum
 
 Python 3.9 veya üzeri gereklidir.
 
+GitHub'dan Python sürümünü masaüstünüze indirmek için Windows PowerShell'de:
+
 ```powershell
-cd C:\Users\Ufuk\Desktop\GenAI_Project
+cd "$env:USERPROFILE\Desktop"
+git clone --branch python-version https://github.com/UfukBulduk/GenAI_Project.git GenAI_Project
+Set-Location "$env:USERPROFILE\Desktop\GenAI_Project"
 python python/earthquake_server.py
 ```
+
+Depoyu önceden indirdiyseniz:
+
+<span style="color:#d1242f"><strong>Not: Aşağıdaki yoldaki username bölümünü kendi Windows kullanıcı adınızla değiştirin. Örneğin kullanıcı adınız Ayşe ise C:\Users\Ayşe\Desktop\GenAI_Project yazın.</strong></span>
+
+```powershell
+cd C:\Users\username\Desktop\GenAI_Project
+python python/earthquake_server.py
+```
+
+PowerShell'de `$env:USERPROFILE` kullanmak kullanıcı klasörünüzü otomatik bulur; bu nedenle yukarıdaki `git clone` adımları için kullanıcı adını değiştirmeniz gerekmez.
 
 Ekran:
 

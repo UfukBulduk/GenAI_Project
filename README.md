@@ -14,6 +14,17 @@ Kandilli ve USGS canlı deprem verilerini tek bir görüntüleme katmanında bir
 - Deprem konumuna tıklandığında harita ilgili bölgeye odaklanır.
 - Masaüstü ve mobil ekranlara uyumlu arayüz sunar.
 
+## Ekran görüntüleri
+
+Python (`python-version`) sürümünde çalışan arayüz:
+
+<p align="center">
+  <img src="docs/screenshots/python-web-desktop.png" alt="Deprem Gözlem Merkezi masaüstü web ekranı" width="900">
+</p>
+<p align="center">
+  <img src="docs/screenshots/python-mobile.png" alt="Deprem Gözlem Merkezi mobil ekranı" width="320">
+</p>
+
 ## Harita ve veri kaynakları
 
 | Kaynak | Veri | Kullanım |
@@ -65,13 +76,27 @@ GenAI_Project/
 
 ## Kurulum
 
-Projeyi bilgisayarınıza klonladıktan sonra kök dizinde çalıştırın:
+GitHub deposunu Windows masaüstünüze klonlayıp Node.js sürümünü başlatın:
 
 ```powershell
-cd C:\Users\Ufuk\Desktop\GenAI_Project
+cd "$env:USERPROFILE\Desktop"
+git clone --branch main https://github.com/UfukBulduk/GenAI_Project.git GenAI_Project
+Set-Location "$env:USERPROFILE\Desktop\GenAI_Project"
 npm install
 npm start
 ```
+
+Depoyu önceden indirdiyseniz klasöre doğrudan geçebilirsiniz:
+
+<span style="color:#d1242f"><strong>Not: Aşağıdaki yoldaki username bölümünü kendi Windows kullanıcı adınızla değiştirin. Örneğin kullanıcı adınız Ayşe ise C:\Users\Ayşe\Desktop\GenAI_Project yazın.</strong></span>
+
+```powershell
+cd C:\Users\username\Desktop\GenAI_Project
+npm install
+npm start
+```
+
+PowerShell'de `$env:USERPROFILE` kullanmak kullanıcı klasörünüzü otomatik bulur; bu nedenle yukarıdaki `git clone` adımları için kullanıcı adını değiştirmeniz gerekmez.
 
 Alternatif olarak bağımlılık kurulmadan doğrudan çalıştırabilirsiniz:
 
@@ -143,7 +168,7 @@ python python/earthquake_server.py
 
 Ayrıntılar: [Python sürümü README](python/README-PYTHON.md)
 
-Python sürümünde iPhone/iPad ana ekran desteği ve kullanıcı tarafından değiştirilebilen M5+ e-posta uyarısı bulunur. E-posta gönderimi için SMTP ortam değişkenleri gerekir; yapılandırma ve iOS yerel ağ erişim adımları Python README dosyasında açıklanmıştır.
+Python sürümünde iPhone/iPad ana ekran desteği ve M3+, M4+ veya M5+ eşiği seçilebilen e-posta uyarısı bulunur. E-posta gönderimi için SMTP ortam değişkenleri gerekir; yapılandırma ve iOS yerel ağ erişim adımları Python README dosyasında açıklanmıştır.
 
 ## API yanıtı
 
