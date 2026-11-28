@@ -78,12 +78,56 @@ class AlertSettingsTests(TestCase):
             with self.assertRaises(ValueError):
                 monitor.update_settings("not-an-email", True)
 
-            settings = monitor.update_settings("reader@example.com", False)
+            settings = monitor.update_settings("reader@example.com", False, 4)
             self.assertEqual(settings["recipient"], "reader@example.com")
             self.assertFalse(settings["enabled"])
+            self.assertEqual(settings["minimumMagnitude"], 4.0)
+            with self.assertRaises(ValueError):
+                monitor.update_settings("reader@example.com", True, 2)
 
             saved = json.loads(monitor.settings_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["recipient"], "reader@example.com")
+            self.assertEqual(saved["minimumMagnitude"], 4.0)
+
+    @patch.dict(os.environ, {
+        "SMTP_HOST": "smtp.example.com",
+        "SMTP_USERNAME": "alerts@example.com",
+        "SMTP_PASSWORD": "secret",
+        "SMTP_FROM": "alerts@example.com",
+    })
+    def test_monitor_sends_events_at_saved_magnitude_threshold(self):
+        current_time = 1_800_000_000
+        features = [
+            {
+                "id": f"quake-{magnitude}",
+                "properties": {
+                    "mag": magnitude,
+                    "place": f"Test region M{magnitude}",
+                    "time": current_time * 1000,
+                },
+                "geometry": {"coordinates": [140.0 + index, 35.0, 12.0]},
+            }
+            for index, magnitude in enumerate((2.9, 3.0, 3.6))
+        ]
+
+        def fake_fetcher(url):
+            return {"features": features} if url == USGS_URL else {"result": []}
+
+        with tempfile.TemporaryDirectory() as directory:
+            mailer = Mock()
+            monitor = AlertMonitor(
+                settings_path=Path(directory) / "settings.json",
+                fetcher=fake_fetcher,
+                mailer=mailer,
+                clock=lambda: current_time,
+            )
+            monitor.update_settings("reader@example.com", True, 3)
+            monitor.scan_once()
+
+            self.assertEqual(
+                {call.args[0]["mag"] for call in mailer.call_args_list},
+                {3.0, 3.6},
+            )
 
     @patch.dict(os.environ, {
         "SMTP_HOST": "smtp.example.com",

@@ -9,7 +9,7 @@ Bu sürüm mevcut Node.js sunucusunun yerini almadan, aynı canlı deprem ekran�
 - Mevcut `public/` arayüzünü aynı adreste sunar.
 - Kandilli ve USGS verileri Python tarafında normalize edilir.
 - Telefona ve iOS ana ekranına uyumlu web uygulaması, PWA manifesti ve uygulama simgesi içerir.
-- Türkiye veya dünyada yeni M5+ deprem algılandığında SMTP ile e-posta uyarısı gönderir.
+- Türkiye veya dünyada kullanıcı eşiğini aşan yeni depremler için SMTP ile e-posta uyarısı gönderir.
 - Ana `main` dalındaki Node.js sürümü değiştirilmez.
 
 ## Kurulum
@@ -58,7 +58,7 @@ Sunucu çalıştığı sürece site iOS cihazında erişilebilir olur. Bilgisaya
 
 ## E-posta uyarıları
 
-Ekrandaki zarf düğmesinden alıcı adresini değiştirin ve uyarıları açıp kapatın. Varsayılan alıcı `buldukufuk@gmail.com`, eşik M5.0'dır. Kaydedilen alıcı ve gönderilmiş olay kimlikleri Git dışında tutulan `.local-data/alert-settings.json` dosyasına yazılır.
+Ekrandaki zarf düğmesinden alıcı adresini, uyarı eşiğini (M3+, M4+ veya M5+) seçin ve uyarıları açıp kapatın. Varsayılan alıcı `buldukufuk@gmail.com`, eşik M5.0'dır. Seçilen eşik ve gönderilmiş olay kimlikleri Git dışında tutulan `.local-data/alert-settings.json` dosyasına yazılır.
 
 Gönderim için SMTP sağlayıcısının bilgileri Python sunucusu başlatılmadan önce ortam değişkenleri olarak tanımlanmalıdır. Örnek Gmail SMTP yapılandırması:
 
@@ -74,7 +74,7 @@ python python/earthquake_server.py
 
 Gmail için normal hesap parolası yerine Google hesabından oluşturulan uygulama şifresi kullanılmalıdır. SMTP parolasını kaynak koduna, README'ye veya Git deposuna eklemeyin. Bu bilgiler yalnızca sunucuyu çalıştıran bilgisayardaki ortam değişkenlerinde tutulmalıdır.
 
-Sunucu çalışırken deprem akışı dakikada bir kontrol edilir. Yeni ve son 15 dakika içinde gerçekleşmiş M5+ olayları Türkiye ve dünya için e-posta ile gönderilir. Sunucunun sürekli çalışması gerekir; SMTP bilgileri eksik veya hatalıysa uyarı durumu ekranda gösterilir ve gönderim sunucu günlüğüne yazılır. Sunucu kapalıyken yeni olaylar için e-posta kontrolü yapılamaz.
+Sunucu çalışırken deprem akışı dakikada bir kontrol edilir. Yeni ve son 15 dakika içinde gerçekleşmiş, kullanıcının seçtiği eşiğe (M3+, M4+ veya M5+) ulaşan olaylar Türkiye ve dünya için e-posta ile gönderilir. Sunucunun sürekli çalışması gerekir; SMTP bilgileri eksik veya hatalıysa uyarı durumu ekranda gösterilir ve gönderim sunucu günlüğüne yazılır. Sunucu kapalıyken yeni olaylar için e-posta kontrolü yapılamaz.
 
 ## Test
 

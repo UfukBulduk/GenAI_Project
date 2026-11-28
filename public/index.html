@@ -78,8 +78,8 @@
           <span><i class="orange"></i> M4–4.9</span>
           <span><i class="red"></i> M5+</span>
         </div>
-        <button id="alertOpenButton" class="alert-open-button" title="E-posta uyarılarını ayarla">
-          <span aria-hidden="true">✉</span><span class="alert-button-label">Uyarılar</span>
+        <button id="alertOpenButton" class="alert-open-button" title="Deprem e-posta uyarısı ayarla">
+          <span aria-hidden="true">✉</span><span class="alert-button-label">Uyarı Al</span><span class="alert-exclamation" aria-hidden="true">!</span>
         </button>
         <button id="refreshButton" class="refresh-button" title="Verileri yenile" aria-label="Verileri yenile">↻</button>
         <div id="errorBanner" class="error-banner" hidden></div>
@@ -95,9 +95,18 @@
           </div>
           <button type="button" id="closeAlertDialog" class="dialog-close" aria-label="Kapat">×</button>
         </div>
-        <p class="dialog-intro">Türkiye'de veya dünyada M5 ve üzeri yeni bir deprem algılanırsa e-posta gönder.</p>
+        <p class="dialog-intro">Türkiye'de veya dünyada seçtiğiniz büyüklük eşiğine ulaşan yeni depremler için e-posta al.</p>
         <label class="email-label" for="alertEmail">Bildirim e-posta adresi</label>
         <input id="alertEmail" name="email" type="email" autocomplete="email" value="buldukufuk@gmail.com" required />
+        <div class="magnitude-setting">
+          <label class="email-label" for="alertMinimumMagnitude">E-posta uyarısı eşiği</label>
+          <select id="alertMinimumMagnitude" name="minimumMagnitude">
+            <option value="3">M3+</option>
+            <option value="4">M4+</option>
+            <option value="5">M5+</option>
+          </select>
+          <small>“+” işareti, seçilen büyüklükteki ve üzerindeki depremleri kapsar.</small>
+        </div>
         <label class="toggle-row" for="alertEnabled">
           <span><strong>E-posta uyarılarını etkinleştir</strong><small>Yeni depremler yaklaşık dakikada bir kontrol edilir.</small></span>
           <input id="alertEnabled" name="enabled" type="checkbox" checked />
@@ -107,7 +116,7 @@
           <button type="button" id="cancelAlertSettings" class="button-secondary">Vazgeç</button>
           <button type="submit" class="button-primary">Ayarları kaydet</button>
         </div>
-        <p class="dialog-note">E-posta için sunucuda SMTP yapılandırması gerekir. Alıcı adresi uygulama sunucusunda saklanır; SMTP parolası yalnızca sunucu ortamında tutulur.</p>
+        <p class="dialog-note">Alıcı adresi ve eşik uygulama sunucusunda saklanır. E-posta iletimi için SMTP ayarları gerekir; SMTP parolası yalnızca sunucu ortamında tutulur.</p>
       </form>
     </dialog>
 

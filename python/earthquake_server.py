@@ -25,6 +25,7 @@ PUBLIC_DIRECTORY = PROJECT_ROOT / "public"
 ALERT_SETTINGS_PATH = PROJECT_ROOT / ".local-data" / "alert-settings.json"
 DEFAULT_RECIPIENT = "buldukufuk@gmail.com"
 ALERT_MINIMUM_MAGNITUDE = 5.0
+ALERT_MINIMUM_MAGNITUDE_OPTIONS = (3.0, 4.0, 5.0)
 ALERT_POLL_INTERVAL_SECONDS = 60
 ALERT_FRESHNESS_MILLISECONDS = 15 * 60 * 1000
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -236,7 +237,7 @@ def send_alert_email(event: dict, recipient: str, settings: dict) -> None:
 
 
 class AlertMonitor:
-    """Ayarları saklar ve yeni M5+ depremlerini e-posta ile bildirir."""
+    """Ayarları saklar ve eşik üstündeki yeni depremleri e-posta ile bildirir."""
 
     def __init__(
         self,
@@ -260,6 +261,7 @@ class AlertMonitor:
             return {
                 "recipient": DEFAULT_RECIPIENT,
                 "enabled": True,
+                "minimumMagnitude": ALERT_MINIMUM_MAGNITUDE,
                 "sent_ids": [],
             }
 
@@ -267,7 +269,13 @@ class AlertMonitor:
             settings = json.load(settings_file)
         settings.setdefault("recipient", DEFAULT_RECIPIENT)
         settings.setdefault("enabled", False)
+        settings.setdefault("minimumMagnitude", ALERT_MINIMUM_MAGNITUDE)
         settings.setdefault("sent_ids", [])
+        if (
+            isinstance(settings["minimumMagnitude"], bool)
+            or settings["minimumMagnitude"] not in ALERT_MINIMUM_MAGNITUDE_OPTIONS
+        ):
+            settings["minimumMagnitude"] = ALERT_MINIMUM_MAGNITUDE
         return settings
 
     def _write_settings(self, settings: dict) -> None:
@@ -284,19 +292,30 @@ class AlertMonitor:
         return {
             "recipient": settings["recipient"],
             "enabled": settings["enabled"],
-            "minimumMagnitude": ALERT_MINIMUM_MAGNITUDE,
+            "minimumMagnitude": settings["minimumMagnitude"],
             "smtpConfigured": configured,
         }
 
-    def update_settings(self, recipient: str, enabled: bool) -> dict:
+    def update_settings(
+        self,
+        recipient: str,
+        enabled: bool,
+        minimum_magnitude: float = ALERT_MINIMUM_MAGNITUDE,
+    ) -> dict:
         normalized_recipient = recipient.strip()
         if not EMAIL_PATTERN.fullmatch(normalized_recipient):
             raise ValueError("Geçerli bir e-posta adresi girin.")
+        if (
+            isinstance(minimum_magnitude, bool)
+            or minimum_magnitude not in ALERT_MINIMUM_MAGNITUDE_OPTIONS
+        ):
+            raise ValueError("Deprem büyüklüğü eşiği 3, 4 veya 5 olmalıdır.")
 
         with self._lock:
             settings = self._read_settings()
             settings["recipient"] = normalized_recipient
             settings["enabled"] = bool(enabled)
+            settings["minimumMagnitude"] = float(minimum_magnitude)
             self._write_settings(settings)
         return self.public_status()
 
@@ -319,7 +338,7 @@ class AlertMonitor:
                 event_id = event["id"]
                 age = current_time_ms - event["time"]
                 if (
-                    event["mag"] < ALERT_MINIMUM_MAGNITUDE
+                    event["mag"] < settings["minimumMagnitude"]
                     or event_id in sent_ids
                     or age < 0
                     or age > ALERT_FRESHNESS_MILLISECONDS
@@ -401,9 +420,21 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
                 raise ValueError("Ayarlar JSON nesnesi olmalıdır.")
             recipient = request_body.get("recipient", "")
             enabled = request_body.get("enabled")
-            if not isinstance(recipient, str) or not isinstance(enabled, bool):
-                raise ValueError("Alıcı adresi ve etkinlik bilgisi gerekli.")
-            self.send_json(ALERT_MONITOR.update_settings(recipient, enabled))
+            minimum_magnitude = request_body.get(
+                "minimumMagnitude", ALERT_MINIMUM_MAGNITUDE
+            )
+            if (
+                not isinstance(recipient, str)
+                or not isinstance(enabled, bool)
+                or isinstance(minimum_magnitude, bool)
+                or not isinstance(minimum_magnitude, (int, float))
+            ):
+                raise ValueError(
+                    "Alıcı, etkinlik bilgisi ve geçerli büyüklük eşiği gerekli."
+                )
+            self.send_json(ALERT_MONITOR.update_settings(
+                recipient, enabled, minimum_magnitude
+            ))
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
             self.send_json({"error": str(error)}, status=400)
 

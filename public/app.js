@@ -29,9 +29,11 @@ const alertDialog = document.querySelector("#alertDialog");
 const alertForm = document.querySelector("#alertForm");
 const alertStatus = document.querySelector("#alertStatus");
 
-function showAlertStatus(settings) {
+function showAlertStatus(settings, saved = false) {
   if (!settings.smtpConfigured) {
-    alertStatus.textContent = "SMTP yapılandırması yok. E-posta göndermek için sunucu ayarlarını tamamlayın.";
+    alertStatus.textContent = saved
+      ? "Ayarlar kaydedildi. E-posta gönderimi için sunucuda SMTP yapılandırması gerekli."
+      : "Sunucuda SMTP yapılandırması yok. Ayarlarınızı kaydedebilirsiniz; e-posta gönderimi SMTP ayarı gerektirir.";
     alertStatus.classList.add("warning");
     return;
   }
@@ -49,6 +51,7 @@ async function loadAlertSettings() {
     const settings = await response.json();
     document.querySelector("#alertEmail").value = settings.recipient;
     document.querySelector("#alertEnabled").checked = settings.enabled;
+    document.querySelector("#alertMinimumMagnitude").value = String(settings.minimumMagnitude);
     showAlertStatus(settings);
   } catch (error) {
     alertStatus.textContent = error.message;
@@ -69,11 +72,12 @@ async function saveAlertSettings(event) {
       body: JSON.stringify({
         recipient: document.querySelector("#alertEmail").value,
         enabled: document.querySelector("#alertEnabled").checked,
+        minimumMagnitude: Number(document.querySelector("#alertMinimumMagnitude").value),
       }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Ayarlar kaydedilemedi.");
-    showAlertStatus(result);
+    showAlertStatus(result, true);
   } catch (error) {
     alertStatus.textContent = error.message;
     alertStatus.classList.add("warning");
