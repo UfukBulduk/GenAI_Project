@@ -4,13 +4,16 @@ Kandilli ve USGS canlı deprem verilerini birleştiren, Python ile çalışan ma
 
 ## Ekran görüntüleri
 
-Uygulamanın çalışan masaüstü ve mobil görünümleri:
+Uygulamanın masaüstü ve mobil görünümleri ile mobil bildirim ayarları:
 
 <p align="center">
   <img src="docs/screenshots/python-web-desktop.png" alt="Masaüstünde Türkiye Deprem Gözlem Merkezi" width="900">
 </p>
 <p align="center">
   <img src="docs/screenshots/python-mobile.png" alt="Mobilde Türkiye Deprem Gözlem Merkezi" width="320">
+</p>
+<p align="center">
+  <img src="docs/screenshots/python-mobile-alert.png" alt="Mobilde deprem e-posta uyarısı ayarları" width="320">
 </p>
 
 ## Özellikler
