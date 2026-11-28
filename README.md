@@ -128,20 +128,6 @@ docker run -d --name turkiye-deprem-gozlem --restart unless-stopped -p 3000:8080
 
 Container imajı tek başına bilgisayarın tarayıcısını açamaz; Windows başlatıcı betiği bu adımı yapar. Mobil erişim için telefon ve bilgisayar aynı yerel ağa bağlı olmalıdır.
 
-### Docker Hub imajını yayımlama ve güncelleme
-
-Docker Hub image: [ufukb1903/earthquake_observation_center](https://hub.docker.com/r/ufukb1903/earthquake_observation_center). İlk sürüm, `tagname` ve `latest` etiketleriyle çoklu mimari (`amd64` ve `arm64`) yayımlandı. Yeni sürümleri göndermek için:
-
-```powershell
-docker buildx build --platform linux/amd64,linux/arm64 --tag ufukb1903/earthquake_observation_center:tagname --tag ufukb1903/earthquake_observation_center:latest --push .
-```
-
-Sonraki güncellemelerde bir sürüm etiketi oluşturmak ve `latest` etiketini yenilemek için Windows'tan `powershell -ExecutionPolicy Bypass -File .\desktop\publish.ps1 -Version 1.0.1` komutunu kullanın; sürüm numarasını artırın. Başlatıcı her çalıştırıldığında `latest` imajını Docker Hub'dan yeniler. Herkese açık image içindeki kod ve statik dosyalar indirilebilir imajdan çıkarılabilir; bu dağıtımda gizli kod veya parola bulunmaz.
-
-## Herkese açık dağıtım paketi
-
-İleride VPS ile internete açma seçeneği için [deploy/README.md](deploy/README.md) kılavuzuna bakın. Şu anki Docker masaüstü kullanımı uygulamayı buluta dağıtmaz; yalnızca yerel bilgisayarda ve aynı ağdaki cihazlarda erişime açar.
-
 ## Proje yapısı
 
 ```text
