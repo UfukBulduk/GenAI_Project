@@ -130,6 +130,19 @@ git push -u origin main
 
 Bu proje için lisans henüz seçilmemiştir.
 
+## Python sürümü
+
+Python ile yazılmış ayrı backend bu deposunda `python-version` dalında bulunmaktadır.
+Python sürümü Node.js sürümünü değiştirmeden, mevcut harita arayüzünü standart Python HTTP kütüphanesiyle sunar.
+
+Çalıştırmak için:
+
+```powershell
+python python/earthquake_server.py
+```
+
+Ayrıntılar: [Python sürümü README](python/README-PYTHON.md)
+
 ## API yanıtı
 
 `GET /api/earthquakes` uç noktası aşağıdaki genel yapıda bir JSON nesnesi döndürür:
