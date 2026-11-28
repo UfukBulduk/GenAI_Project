@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deprem Gözlem Merkezi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght+400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div>
+          <strong>DEPREM</strong>
+          <small>GÖZLEM MERKEZİ</small>
+        </div>
+      </div>
+
+      <nav class="view-switch" aria-label="Harita görünümü">
+        <button class="active" data-view="turkey">Türkiye</button>
+        <button data-view="world">Dünya</button>
+      </nav>
+
+      <div class="status-block">
+        <div class="live-status"><i></i> CANLI AKIŞ</div>
+        <time id="updatedAt">--:--:--</time>
+      </div>
+    </header>
+
+    <main>
+      <aside class="feed-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">SON HAREKETLER</span>
+            <h1 id="feedTitle">Türkiye</h1>
+          </div>
+          <span id="eventCount" class="count-pill">0</span>
+        </div>
+
+        <div class="filters" role="group" aria-label="Büyüklük filtresi">
+          <button class="filter active" data-min="0">Tümü</button>
+          <button class="filter" data-min="3">M3+</button>
+          <button class="filter" data-min="4">M4+</button>
+          <button class="filter" data-min="5">M5+</button>
+        </div>
+
+        <div id="quakeList" class="quake-list" aria-live="polite">
+          <div class="loading-state"><span></span> Canlı veriler yükleniyor</div>
+        </div>
+
+        <footer class="source-footer">
+          <span>Kaynaklar</span>
+          <div><b id="kandilliState" class="source-dot">Kandilli</b><b id="usgsState" class="source-dot">USGS</b></div>
+        </footer>
+      </aside>
+
+      <section class="map-wrap" aria-label="Deprem haritası">
+        <div id="map"></div>
+        <div class="map-title">
+          <span id="mapRegion">TÜRKİYE</span>
+          <strong id="mapSubline">ANLIK DEPREMLER</strong>
+        </div>
+        <div class="legend">
+          <span><i class="yellow"></i> M2–3.9</span>
+          <span><i class="orange"></i> M4–4.9</span>
+          <span><i class="red"></i> M5+</span>
+        </div>
+        <button id="refreshButton" class="refresh-button" title="Verileri yenile" aria-label="Verileri yenile">↻</button>
+        <div id="errorBanner" class="error-banner" hidden></div>
+      </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
