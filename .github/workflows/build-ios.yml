@@ -1,0 +1,66 @@
+name: Build iOS app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate HTTPS API
+        env:
+          IOS_API_URL: ${{ secrets.IOS_API_URL }}
+        run: |
+          if [ -z "$IOS_API_URL" ]; then
+            echo "Set IOS_API_URL to the deployed HTTPS backend URL."
+            exit 1
+          fi
+          case "$IOS_API_URL" in
+            https://*) ;;
+            *) echo "IOS_API_URL must start with https://"; exit 1 ;;
+          esac
+
+      - name: Build web assets and sync iOS
+        env:
+          IOS_API_URL: ${{ secrets.IOS_API_URL }}
+        run: npm run sync:ios
+
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios/App
+          pod install
+
+      - name: Build iOS Simulator archive
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-evidence
+          path: |
+            build/DerivedData
+            ios/App/App/PrivacyInfo.xcprivacy
+            ios/App/App/Info.plist

@@ -7,10 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
 RUN addgroup --system --gid 10001 app \
     && adduser --system --uid 10001 --ingroup app --home /app app
 
-COPY --chown=app:app python/earthquake_server.py /app/python/earthquake_server.py
+COPY --chown=app:app python/earthquake_server.py python/apns_push.py /app/python/
 COPY --chown=app:app public/ /app/public/
 
 USER 10001:10001

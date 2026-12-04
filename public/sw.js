@@ -1,4 +1,4 @@
-const CACHE_NAME = "deprem-merkezi-v3";
+const CACHE_NAME = "deprem-merkezi-v10";
 const APP_SHELL = [
   "/",
   "/styles.css",

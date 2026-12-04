@@ -7,6 +7,11 @@ import os
 import re
 import smtplib
 import threading
+import math
+import hashlib
+import secrets
+import hmac
+import base64
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -15,7 +20,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from time import time
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+
+from apns_push import APNsSender, PushRegistrationStore
 
 
 KANDILLI_URL = "https://api.orhanaydogdu.com.tr/deprem/kandilli/live"
@@ -29,6 +36,8 @@ ALERT_MINIMUM_MAGNITUDE_OPTIONS = (3.0, 4.0, 5.0)
 ALERT_POLL_INTERVAL_SECONDS = 60
 ALERT_FRESHNESS_MILLISECONDS = 15 * 60 * 1000
 EARTHQUAKE_CACHE_TTL_SECONDS = 45
+APNS_DEVICES_PATH = PROJECT_ROOT / ".local-data" / "push-devices.json"
+ACCOUNT_STORE_PATH = PROJECT_ROOT / ".local-data" / "accounts.json"
 WEB_PORT = 3000
 MOBILE_PORT = 3001
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -37,6 +46,31 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 def within_turkey(latitude: float, longitude: float) -> bool:
     """Kabaca Türkiye sınırlarındaki koordinatları belirler."""
     return 35.7 <= latitude <= 42.2 and 25.5 <= longitude <= 45.2
+
+
+def haversine_distance_km(
+    latitude1: float,
+    longitude1: float,
+    latitude2: float,
+    longitude2: float,
+) -> float:
+    """İki koordinat arasındaki büyük daire mesafesini kilometre olarak hesaplar."""
+    earth_radius_km = 6371.0
+    latitude_delta = math.radians(latitude2 - latitude1)
+    longitude_delta = math.radians(longitude2 - longitude1)
+    first_latitude = math.radians(latitude1)
+    second_latitude = math.radians(latitude2)
+    haversine = (
+        math.sin(latitude_delta / 2) ** 2
+        + math.cos(first_latitude)
+        * math.cos(second_latitude)
+        * math.sin(longitude_delta / 2) ** 2
+    )
+    angular_distance = 2 * math.atan2(
+        math.sqrt(haversine),
+        math.sqrt(max(0.0, 1.0 - haversine)),
+    )
+    return earth_radius_km * angular_distance
 
 
 def email_alerts_enabled(environment: dict | None = None) -> bool:
@@ -237,6 +271,9 @@ class EarthquakeDataCache:
 
 EARTHQUAKE_CACHE = EarthquakeDataCache()
 
+PUSH_REGISTRATIONS = PushRegistrationStore(APNS_DEVICES_PATH)
+APNS_SENDER = APNsSender()
+
 
 def smtp_settings(environment: dict | None = None) -> dict | None:
     """SMTP kimlik bilgileri tam ise gönderim yapılandırmasını döndürür."""
@@ -285,6 +322,51 @@ def send_alert_email(event: dict, recipient: str, settings: dict) -> None:
         with smtplib.SMTP_SSL(
             settings["host"], settings["port"], timeout=15
         ) as server:
+            server.login(settings["username"], settings["password"])
+            server.send_message(message)
+        return
+
+    with smtplib.SMTP(settings["host"], settings["port"], timeout=15) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
+        server.login(settings["username"], settings["password"])
+        server.send_message(message)
+
+
+def send_verification_email(
+    recipient: str,
+    verification_code: str,
+    settings: dict,
+    language: str = "tr",
+) -> None:
+    """Hesap e-posta adresini doğrulayan 6 haneli tek kullanımlık kodu gönderir."""
+    message = EmailMessage()
+    english = language == "en"
+    message["Subject"] = (
+        "Earthquake Monitor - Verify your email"
+        if english
+        else "Deprem Gözlem - E-posta adresinizi doğrulayın"
+    )
+    message["From"] = settings["sender"]
+    message["To"] = recipient
+    if english:
+        message.set_content(
+            "Your Earthquake Monitor account was created.\n\n"
+            "Enter this 6-digit code in the verification screen:\n\n"
+            f"{verification_code}\n\n"
+            "This code is valid for 24 hours."
+        )
+    else:
+        message.set_content(
+            "Deprem Gözlem hesabınız oluşturuldu.\n\n"
+            "Uygulamadaki doğrulama alanına şu 6 haneli kodu girin:\n\n"
+            f"{verification_code}\n\n"
+            "Bu kod 24 saat geçerlidir."
+        )
+
+    if settings["port"] == 465:
+        with smtplib.SMTP_SSL(settings["host"], settings["port"], timeout=15) as server:
             server.login(settings["username"], settings["password"])
             server.send_message(message)
         return
@@ -429,6 +511,39 @@ class AlertMonitor:
                 settings["sent_ids"] = list(sent_ids)[-500:]
                 self._write_settings(settings)
 
+            if APNS_SENDER.configured():
+                push_data = PUSH_REGISTRATIONS.read()
+                for device_token, preferences in push_data.get("devices", {}).items():
+                    if not preferences.get("enabled"):
+                        continue
+                    sent_ids = set(preferences.get("sentIds", []))
+                    for event in payload["data"]:
+                        event_id = event["id"]
+                        age = current_time_ms - event["time"]
+                        distance = haversine_distance_km(
+                            preferences["latitude"],
+                            preferences["longitude"],
+                            event["lat"],
+                            event["lon"],
+                        )
+                        if (
+                            event["mag"] < preferences["minimumMagnitude"]
+                            or event_id in sent_ids
+                            or age < 0
+                            or age > ALERT_FRESHNESS_MILLISECONDS
+                            or distance > 50
+                        ):
+                            continue
+                        if APNS_SENDER.send(
+                            device_token,
+                            event,
+                            distance,
+                            preferences.get("language", "tr"),
+                        ):
+                            sent_ids.add(event_id)
+                            preferences["sentIds"] = list(sent_ids)[-500:]
+                            PUSH_REGISTRATIONS.save(push_data)
+
     def _run(self) -> None:
         while not self._stop_event.is_set():
             try:
@@ -457,6 +572,143 @@ class AlertMonitor:
 ALERT_MONITOR = AlertMonitor()
 
 
+class AccountStore:
+    """E-posta hesabı kayıtlarını ve doğrulama oturumlarını yönetir."""
+
+    def __init__(self, path: Path = ACCOUNT_STORE_PATH):
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+
+    def _read(self) -> dict:
+        if not self.path.exists():
+            return {"accounts": {}, "sessions": {}}
+        with self.path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        data.setdefault("accounts", {})
+        data.setdefault("sessions", {})
+        return data
+
+    def _write(self, data: dict) -> None:
+        temporary = self.path.with_suffix(".tmp")
+        with temporary.open("w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False)
+        temporary.replace(self.path)
+
+    @staticmethod
+    def _password_hash(password: str, salt: str) -> str:
+        digest = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            300_000,
+        )
+        return base64.b64encode(digest).decode("ascii")
+
+    def register(self, email: str, password: str) -> dict:
+        normalized_email = email.strip().lower()
+        if not EMAIL_PATTERN.fullmatch(normalized_email):
+            raise ValueError("Geçerli bir e-posta adresi girin.")
+        if len(password) < 8:
+            raise ValueError("Şifre en az 8 karakter olmalıdır.")
+
+        with self._lock:
+            data = self._read()
+            existing = data["accounts"].get(normalized_email)
+            if existing and existing.get("verified"):
+                raise ValueError("Bu e-posta adresiyle zaten kayıtlı bir hesap var.")
+
+            salt = secrets.token_hex(16)
+            verification_code = f"{secrets.randbelow(1_000_000):06d}"
+            data["accounts"][normalized_email] = {
+                "passwordSalt": salt,
+                "passwordHash": self._password_hash(password, salt),
+                "verified": False,
+                "verificationCode": verification_code,
+                "verificationExpires": int(time()) + 24 * 60 * 60,
+                "createdAt": int(time()),
+            }
+            self._write(data)
+        return {
+            "email": normalized_email,
+            "verificationCode": verification_code,
+        }
+
+    def verify(self, token: str) -> dict:
+        with self._lock:
+            data = self._read()
+            for email, account in data["accounts"].items():
+                if (
+                    account.get("verificationToken") == token
+                    and account.get("verificationExpires", 0) >= int(time())
+                ):
+                    account["verified"] = True
+                    account.pop("verificationToken", None)
+                    account.pop("verificationExpires", None)
+                    self._write(data)
+                    return {"verified": True, "email": email}
+        raise ValueError("Doğrulama bağlantısı geçersiz veya süresi dolmuş.")
+
+    def verify_code(self, email: str, code: str) -> dict:
+        normalized_email = email.strip().lower()
+        if not re.fullmatch(r"\d{6}", code):
+            raise ValueError("Doğrulama kodu 6 rakam olmalıdır.")
+        with self._lock:
+            data = self._read()
+            account = data["accounts"].get(normalized_email)
+            if not account:
+                raise ValueError("Bu e-posta adresi için hesap bulunamadı.")
+            if account.get("verified"):
+                return {"verified": True, "email": normalized_email}
+            if account.get("verificationExpires", 0) < int(time()):
+                raise ValueError("Doğrulama kodunun süresi dolmuş.")
+            if not hmac.compare_digest(str(account.get("verificationCode", "")), code):
+                raise ValueError("Doğrulama kodu hatalı.")
+            account["verified"] = True
+            account.pop("verificationCode", None)
+            account.pop("verificationExpires", None)
+            self._write(data)
+        return {"verified": True, "email": normalized_email}
+
+    def login(self, email: str, password: str) -> dict:
+        normalized_email = email.strip().lower()
+        with self._lock:
+            data = self._read()
+            account = data["accounts"].get(normalized_email)
+            if not account:
+                raise ValueError("E-posta veya şifre hatalı.")
+            calculated = self._password_hash(password, account["passwordSalt"])
+            if not hmac.compare_digest(calculated, account["passwordHash"]):
+                raise ValueError("E-posta veya şifre hatalı.")
+            if not account.get("verified"):
+                raise ValueError("Hesabınızı doğrulamak için e-posta kutunuzu kontrol edin.")
+            session_token = secrets.token_urlsafe(32)
+            data["sessions"][session_token] = {
+                "email": normalized_email,
+                "createdAt": int(time()),
+            }
+            self._write(data)
+        return {"sessionToken": session_token, "email": normalized_email}
+
+    def session(self, session_token: str) -> dict | None:
+        if not session_token:
+            return None
+        data = self._read()
+        session = data["sessions"].get(session_token)
+        if not session:
+            return None
+        return {"email": session["email"]}
+
+    def logout(self, session_token: str) -> None:
+        with self._lock:
+            data = self._read()
+            data["sessions"].pop(session_token, None)
+            self._write(data)
+
+
+ACCOUNT_STORE = AccountStore()
+
+
 class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
     """Statik dosyaları ve deprem API uç noktasını sunar."""
 
@@ -464,20 +716,219 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(PUBLIC_DIRECTORY), **kwargs)
 
     def do_GET(self) -> None:
-        request_path = urlsplit(self.path).path
+        parsed_url = urlsplit(self.path)
+        request_path = parsed_url.path
         if request_path == "/healthz":
             self.send_json({"status": "ok"})
             return
         if request_path == "/api/earthquakes":
             self.send_json(EARTHQUAKE_CACHE.get())
             return
+        if request_path == "/api/earthquakes/nearby":
+            query = parse_qs(parsed_url.query)
+            try:
+                latitude = float(query["lat"][0])
+                longitude = float(query["lon"][0])
+                radius_km = float(query.get("radiusKm", ["50"])[0])
+                minimum_magnitude = float(query.get("minimumMagnitude", ["0"])[0])
+                if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                    raise ValueError
+                if radius_km < 0 or radius_km > 50 or minimum_magnitude < 0:
+                    raise ValueError
+            except (KeyError, IndexError, ValueError):
+                self.send_json({"error": "Geçerli konum, yarıçap ve büyüklük gerekli."}, status=400)
+                return
+
+            payload = EARTHQUAKE_CACHE.get()
+            nearby = []
+            for event in payload["data"]:
+                distance = haversine_distance_km(
+                    latitude,
+                    longitude,
+                    event["lat"],
+                    event["lon"],
+                )
+                if event["mag"] >= minimum_magnitude and distance <= radius_km:
+                    nearby.append({**event, "distanceKm": round(distance, 1)})
+            nearby.sort(key=lambda event: event["distanceKm"])
+            self.send_json({
+                "updatedAt": payload["updatedAt"],
+                "radiusKm": radius_km,
+                "data": nearby,
+            })
+            return
         if request_path == "/api/alerts/status":
             self.send_json(ALERT_MONITOR.public_status())
+            return
+        if request_path == "/api/account/verify":
+            token = parse_qs(parsed_url.query).get("token", [""])[0]
+            if not token:
+                self.send_json({"error": "Doğrulama anahtarı gerekli."}, status=400)
+                return
+            try:
+                result = ACCOUNT_STORE.verify(token)
+                self.send_html(
+                    "<!doctype html><meta charset='utf-8'><title>E-posta doğrulandı</title>"
+                    "<style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+                    "display:grid;place-items:center;height:100vh;margin:0;background:#f8fafb;color:#17212b}"
+                    "main{text-align:center;max-width:420px;padding:24px}</style>"
+                    "<main><h1>E-posta doğrulandı</h1>"
+                    "<p>Hesabınız aktif. Uygulamaya dönüp giriş yapabilirsiniz.</p></main>",
+                    status=200,
+                )
+            except ValueError as error:
+                self.send_html(
+                    "<!doctype html><meta charset='utf-8'><title>Doğrulama hatası</title>"
+                    "<main style='font-family:system-ui;padding:32px'><h1>Doğrulama tamamlanamadı</h1>"
+                    f"<p>{error}</p></main>",
+                    status=400,
+                )
+            return
+        if request_path == "/api/account/session":
+            session_token = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+            session = ACCOUNT_STORE.session(session_token)
+            self.send_json({"authenticated": session is not None, "session": session})
             return
         super().do_GET()
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/api/alerts/settings":
+        request_path = urlsplit(self.path).path
+        if request_path in {
+            "/api/account/register",
+            "/api/account/login",
+            "/api/account/logout",
+            "/api/account/verify-code",
+        }:
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+                if content_length <= 0 or content_length > 4096:
+                    raise ValueError("Geçersiz istek gövdesi.")
+                body = json.loads(self.rfile.read(content_length).decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("İstek JSON nesnesi olmalıdır.")
+
+                if request_path == "/api/account/register":
+                    email = body.get("email")
+                    password = body.get("password")
+                    if not isinstance(email, str) or not isinstance(password, str):
+                        raise ValueError("E-posta ve şifre gerekli.")
+                    registration = ACCOUNT_STORE.register(email, password)
+                    mail_configuration = smtp_settings()
+                    if mail_configuration is None:
+                        self.send_json({
+                            "registered": True,
+                            "verificationRequired": True,
+                            "email": registration["email"],
+                            "emailSent": False,
+                            "error": "SMTP yapılandırması olmadığı için doğrulama e-postası gönderilemedi.",
+                        }, status=202)
+                        return
+                    send_verification_email(
+                        registration["email"],
+                        registration["verificationCode"],
+                        mail_configuration,
+                        "en" if language == "en" else "tr",
+                    )
+                    self.send_json({
+                        "registered": True,
+                        "verificationRequired": True,
+                        "email": registration["email"],
+                        "emailSent": True,
+                    }, status=202)
+                    return
+
+                if request_path == "/api/account/login":
+                    email = body.get("email")
+                    password = body.get("password")
+                    if not isinstance(email, str) or not isinstance(password, str):
+                        raise ValueError("E-posta ve şifre gerekli.")
+                    self.send_json(ACCOUNT_STORE.login(email, password))
+                    return
+
+                if request_path == "/api/account/verify-code":
+                    email = body.get("email")
+                    code = body.get("code")
+                    if not isinstance(email, str) or not isinstance(code, str):
+                        raise ValueError("E-posta ve doğrulama kodu gerekli.")
+                    self.send_json(ACCOUNT_STORE.verify_code(email, code))
+                    return
+
+                session_token = body.get("sessionToken")
+                if not isinstance(session_token, str):
+                    raise ValueError("Oturum anahtarı gerekli.")
+                ACCOUNT_STORE.logout(session_token)
+                self.send_json({"authenticated": False})
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, OSError, smtplib.SMTPException) as error:
+                self.send_json({"error": str(error)}, status=400)
+            return
+
+        if request_path in {
+            "/api/push/register",
+            "/api/push/unregister",
+            "/api/push/test",
+        }:
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+                if content_length <= 0 or content_length > 4096:
+                    raise ValueError("Geçersiz istek gövdesi.")
+                body = json.loads(self.rfile.read(content_length).decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("İstek JSON nesnesi olmalıdır.")
+                device_token = body.get("deviceToken", "")
+                if not isinstance(device_token, str):
+                    raise ValueError("Cihaz anahtarı gerekli.")
+
+                if request_path == "/api/push/register":
+                    latitude = body.get("latitude")
+                    longitude = body.get("longitude")
+                    minimum_magnitude = body.get("minimumMagnitude", 3)
+                    enabled = body.get("enabled", True)
+                    language = body.get("language", "tr")
+                    if (
+                        isinstance(latitude, bool)
+                        or isinstance(longitude, bool)
+                        or isinstance(minimum_magnitude, bool)
+                        or not isinstance(latitude, (int, float))
+                        or not isinstance(longitude, (int, float))
+                        or not isinstance(minimum_magnitude, (int, float))
+                        or not isinstance(enabled, bool)
+                    ):
+                        raise ValueError("Konum, büyüklük ve etkinlik bilgisi gerekli.")
+                    preference = PUSH_REGISTRATIONS.register(
+                        device_token,
+                        float(latitude),
+                        float(longitude),
+                        float(minimum_magnitude),
+                        enabled,
+                        "en" if language == "en" else "tr",
+                    )
+                    self.send_json({
+                        "registered": True,
+                        "apnsConfigured": APNS_SENDER.configured(),
+                        "preference": preference,
+                    })
+                    return
+
+                if request_path == "/api/push/unregister":
+                    PUSH_REGISTRATIONS.unregister(device_token)
+                    self.send_json({"registered": False})
+                    return
+
+                if not APNS_SENDER.configured():
+                    self.send_json({"error": "APNs sunucu anahtarı yapılandırılmamış."}, status=503)
+                    return
+                test_event = {
+                    "id": "push-test",
+                    "mag": float(body.get("magnitude", 3)),
+                    "place": "APNs test bildirimi",
+                }
+                sent = APNS_SENDER.send(device_token, test_event, 0)
+                self.send_json({"sent": sent})
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+                self.send_json({"error": str(error)}, status=400)
+            return
+
+        if request_path != "/api/alerts/settings":
             self.send_error(404, "Not found")
             return
 
@@ -526,6 +977,15 @@ class EarthquakeRequestHandler(SimpleHTTPRequestHandler):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_html(self, html: str, status: int = 200) -> None:
+        body = html.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

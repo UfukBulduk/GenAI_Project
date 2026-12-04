@@ -1,0 +1,10 @@
+{
+  "appId": "com.genai.depremgozlem",
+  "appName": "Deprem Gözlem",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "contentInset": "automatic",
+    "scheme": "DepremGozlem"
+  }
+}

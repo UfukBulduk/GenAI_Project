@@ -11,6 +11,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from earthquake_server import (
+    AccountStore,
     ALERT_MINIMUM_MAGNITUDE,
     USGS_URL,
     AlertMonitor,
@@ -19,18 +20,25 @@ from earthquake_server import (
     configured_ports,
     deduplicate,
     email_alerts_enabled,
+    haversine_distance_km,
     normalize_turkey_item,
     normalize_usgs_feature,
     send_alert_email,
     smtp_settings,
     within_turkey,
 )
+from apns_push import PushRegistrationStore
 
 
 class EarthquakeNormalizationTests(TestCase):
     def test_within_turkey(self):
         self.assertTrue(within_turkey(39.0, 35.0))
         self.assertFalse(within_turkey(51.0, 10.0))
+
+    def test_haversine_distance_is_within_fifty_kilometres(self):
+        distance = haversine_distance_km(39.0, 35.0, 39.3, 35.0)
+        self.assertGreater(distance, 32)
+        self.assertLess(distance, 35)
 
     def test_normalize_turkey_item(self):
         item = normalize_turkey_item({
@@ -63,7 +71,36 @@ class EarthquakeNormalizationTests(TestCase):
         self.assertEqual(len(result), 2)
 
 
+class AccountStoreTests(TestCase):
+    def test_registration_verification_and_login(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = AccountStore(Path(directory) / "accounts.json")
+            registration = store.register("User@example.com", "password123")
+            verification = store.verify_code(
+                "User@example.com",
+                registration["verificationCode"],
+            )
+            self.assertEqual(verification["email"], "user@example.com")
+            session = store.login("user@example.com", "password123")
+            self.assertEqual(store.session(session["sessionToken"])["email"], "user@example.com")
+
+
 class AlertSettingsTests(TestCase):
+    def test_push_registration_persists_location_and_threshold(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = PushRegistrationStore(Path(directory) / "push-devices.json")
+            preference = store.register(
+                "ABCD" * 8,
+                39.0,
+                35.0,
+                3.5,
+                True,
+            )
+            self.assertEqual(preference["latitude"], 39.0)
+            self.assertEqual(preference["minimumMagnitude"], 3.5)
+            store.unregister("ABCD" * 8)
+            self.assertEqual(store.read()["devices"], {})
+
     def test_smtp_requires_complete_valid_settings(self):
         self.assertIsNone(smtp_settings({}))
         self.assertIsNone(smtp_settings({

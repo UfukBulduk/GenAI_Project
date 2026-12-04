@@ -13,7 +13,7 @@ Uygulamanın masaüstü ve mobil görünümleri ile mobil bildirim ayarları:
   <img src="docs/screenshots/python-mobile.png" alt="Mobilde Türkiye Deprem Gözlem Merkezi" width="320">
 </p>
 <p align="center">
-  <img src="docs/screenshots/python-mobile-alert.png" alt="Mobilde deprem e-posta uyarısı ayarları" width="320">
+  <img src="docs/screenshots/python-mobile-alert.png" alt="Mobilde konum bildirim ayarları" width="320">
 </p>
 
 ## Özellikler
@@ -21,8 +21,8 @@ Uygulamanın masaüstü ve mobil görünümleri ile mobil bildirim ayarları:
 - Türkiye ve dünya için canlı deprem akışı (Kandilli ve USGS).
 - Büyüklüğe göre renkli harita işaretçileri ve filtreler.
 - Web ve mobil ekranlarda çalışan uyumlu arayüz; iOS'ta ana ekrana eklenebilir.
-- Web ve mobil ekranda **Uyarı Al** düğmesi.
-- E-posta uyarısı için M3+, M4+ veya M5+ eşiği seçimi.
+- Mobil ekranda konum tabanlı **Bildirim Aç** ayarı.
+- Telefon konumuna 50 km uzaklıktaki M2.5+, M3+, M4+ veya M5+ depremler için yerel bildirim.
 - Deprem verilerinin yaklaşık dakikada bir yenilenmesi.
 - Python 3.9+ standart kütüphaneleriyle çalışan sunucu; Python bağımlılıklarını ayrıca kurmak gerekmez.
 
@@ -75,28 +75,73 @@ Sunucu tek komutla başlar ve aynı Python uygulamasını iki sabit portta sunar
 
 Örnek: IPv4 adresiniz `192.168.1.25` ise telefonda `http://192.168.1.25:3001` adresini açın. Sayfa açılmazsa sunucu penceresinin hâlâ açık olduğunu, telefon ve bilgisayarın aynı Wi-Fi'da olduğunu ve Windows Güvenlik Duvarı'nın 3001 portuna izin verdiğini kontrol edin. iPhone/iPad'de uygulamayı ana ekrana eklemek için Safari'de **Paylaş → Ana Ekrana Ekle**'yi seçin.
 
-## E-posta deprem uyarıları
+## Konum tabanlı mobil bildirimler
 
-Web ve mobil ekrandaki **Uyarı Al** düğmesinden alıcı e-posta adresini, uyarı eşiğini ve bildirimleri etkinleştirme tercihini seçin. `M3+`, `M4+` ve `M5+` seçenekleri, seçilen büyüklük ve üzerindeki depremleri kapsar. Tercihler Git dışında `.local-data/alert-settings.json` dosyasında tutulur.
+Mobil ekrandaki **Bildirimi Aç** düğmesini seçin; **Konumu Al** ile telefon konumunu, ardından büyüklük eşiğini belirleyin. Uyarılar cihazın bulunduğu noktaya 50 km yarıçap içinde gerçekleşen yeni depremler için oluşturulur. Konum ve tercihler tarayıcının güvenli depolamasında tutulur.
 
-Gerçek e-posta gönderimi için SMTP bilgilerinin sunucu başlatılmadan önce ortam değişkenleri olarak tanımlanması gerekir. Gmail örneği:
-
-```powershell
-$env:SMTP_HOST="smtp.gmail.com"
-$env:SMTP_PORT="587"
-$env:SMTP_USERNAME="gonderen@gmail.com"
-$env:SMTP_PASSWORD="GMAIL_UYGULAMA_SIFRESI"
-$env:SMTP_FROM="gonderen@gmail.com"
-python python/earthquake_server.py
-```
-
-SMTP parolasını kaynak koda veya GitHub'a eklemeyin. SMTP yapılandırması yoksa uyarı tercihleri kaydedilebilir ancak e-posta teslim edilemez. Sunucu açıkken deprem akışı dakikada bir kontrol edilir; son 15 dakika içinde gerçekleşen uygun yeni depremler bildirilir.
+İOS'ta en iyi deneyim için uygulamayı Safari'den **Paylaş → Ana Ekrana Ekle** ile açın ve bildirim izni verin. Uygulama açıkken deprem akışı dakikada bir kontrol edilir. Uygulama tamamen kapalıyken işletim sistemi seviyesinde sürekli bildirimler için bağımsız iOS push altyapısı (HTTPS, VAPID/APNs veya Apple Developer hesabı) gerekir.
 
 ## Testler
 
 ```powershell
 python -m unittest discover -s python -p "test_*.py"
 ```
+
+## iOS build ve App Store hazırlığı
+
+Capacitor tabanlı iOS proje iskeleti bu depoda `ios/` altında bulunur. Windows'ta Xcode veya gerçek IPA imzası yapılamaz; iOS Simulator ve imzalı Store derlemesi macOS'taki GitHub Actions runner veya Apple Developer üyeliği olan bir Mac'te yapılır.
+
+Gerekli ön koşullar:
+
+1. Apple Developer Program'a bireysel veya kuruluş hesabıyla kayıt olun; yıllık ücret güncel olarak Apple tarafından gösterilir.
+2. HTTPS ile dağıtılmış canlı backend adresini `IOS_API_URL` olarak belirleyin.
+3. App Store Connect'te `com.genai.depremgozlem` Bundle ID için uygulama kaydı açın.
+4. macOS Xcode'da `ios/App/App.xcworkspace` dosyasını açın.
+5. Signing & Capabilities bölümünde Apple Team, Distribution Certificate ve App Store provisioning profile seçin.
+6. Ürün → Archive ile dağıtım arşivi oluşturup App Store Connect'e yükleyin.
+
+GitHub Actions'daki **Build iOS** iş akışı iOS test derlemesini oluşturur. İş akışını çalıştırmadan önce GitHub deposunun Secrets bölümüne HTTPS backend adresini `IOS_API_URL` adıyla ekleyin.
+
+## Codemagic ile App Store derlemesi
+
+`codemagic.yaml`, paylaşımlı `App` Xcode şemasını kullanarak macOS üzerinde web varlıklarını üretir, iOS projesini eşitler, imzalı IPA oluşturur ve TestFlight'a yükler. Derleme numarası Codemagic'in `$BUILD_NUMBER` değişkeninden alınır; yeni sürüm yayımlarken `APP_VERSION` değerini artırın.
+
+İlk derlemeden önce:
+
+1. Apple Developer Program üyeliğini etkinleştirin.
+2. Apple Developer portalında `com.genai.depremgozlem` için açık (explicit) App ID oluşturun ve **Push Notifications** capability'sini açın.
+3. App Store Connect'te bu Bundle ID ile bir iOS uygulama kaydı oluşturun. İlk TestFlight yüklemesinden önce kayıt mevcut olmalıdır.
+4. App Store Connect'te Codemagic için bir API key oluşturun; **App Manager** erişimi verin. `.p8` dosyasını indirin ve **Issuer ID** ile **Key ID** değerlerini not edin. `.p8` dosyasını depoya veya sohbete koymayın.
+5. Codemagic'e GitHub deposunu ekleyin ve `codemagic.yaml` tabanlı yapılandırmayı seçin. Codemagic **Team integrations → Developer Portal** bölümünde API key'i ekleyin; entegrasyon adını `genai_appstore` yapın.
+6. Codemagic uygulamasında şu environment groups'ları oluşturun:
+   - `earthquake_backend`: `IOS_API_URL` = uygulamanın erişebildiği, geçerli TLS sertifikalı, herkese açık HTTPS backend adresi. `localhost` kullanmayın.
+   - `ios_appstore`: `APP_VERSION=1.0` ile başlayın. App Store'a yeni sürüm göndermeden önce bu değeri artırın (ör. `1.0.1`).
+   - Değer biçimleri için [`.codemagic.env.example`](.codemagic.env.example) dosyasına bakın. Bu örnek dosya gerçek API anahtarı veya parola içermez.
+7. Codemagic'te **iOS App Store** workflow'unu başlatın. İş akışı App Store signing certificate ve provisioning profile'ı API entegrasyonuyla oluşturup IPA'yı arşivler ve TestFlight'a yükler. İmzalı `.ipa` ve `.xcarchive` dosyaları derleme artifact'lerinde bulunur.
+8. App Store Connect'te build'in işlenmesini bekleyin; TestFlight test grubu, uygulama gizlilik bilgileri, destek/gizlilik URL'leri ve mağaza ekran görüntülerini tamamlayın.
+
+Derleme başlamadan önce depodaki kontrolü `npm run preflight:codemagic` ile çalıştırabilirsiniz. Bu kontrol Bundle ID, paylaşımlı Xcode şeması, 1024×1024 uygulama ikonu, HTTPS API yapılandırması, sürüm numaraları ve APNs entitlement'ını doğrular.
+
+**Not:** IPA'nın derlenmesi backend'i dağıtmaz. Canlı deprem verisi için backend HTTPS üzerinde çalışıyor olmalıdır. Hesap e-posta doğrulaması için backend SMTP ayarları; arka plan push bildirimleri için ayrıca backend'de APNs anahtarı/Team ID/Key ID ve Apple tarafında Push Notifications capability'si gerekir.
+
+## APNs sunucu anahtarları
+
+Apple Developer hesabında:
+
+1. **Certificates, IDs & Profiles → Keys** bölümünden yeni bir **Apple Push Notifications service (APNs)** anahtarı oluşturun.
+2. İndirilen `.p8` dosyasını sunucuda güvenli biçimde saklayın.
+3. Anahtar ID ve Apple Team ID değerlerini not alın.
+4. Sunucunun ortam değişkenlerini ayarlayın:
+
+```bash
+APNS_TEAM_ID="APPLE_TEAM_ID"
+APNS_KEY_ID="PUSH_KEY_ID"
+APNS_BUNDLE_ID="com.genai.depremgozlem"
+APNS_KEY_P8_BASE64="BASE64_ENCODED_P8"
+APNS_ENVIRONMENT="production"
+```
+
+Yerel testlerde `.p8` dosyasını doğrudan vermek için `APNS_KEY_PATH=/güvenli/yol/AuthKey.p8` kullanılabilir. Bu dosyayı Git'e veya Docker build bağlamına eklemeyin.
 
 ## Docker ile masaüstü ve mobil kullanım
 

@@ -10,3 +10,9 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 .local-data/
+node_modules/
+dist/
+build/
+deploy/.env
+!.env.example
+*.ipa

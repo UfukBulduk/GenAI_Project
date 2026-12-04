@@ -18,22 +18,49 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <span></span><span></span><span></span>
+          <svg viewBox="0 0 32 32" role="presentation">
+            <path class="g-ring" d="M24.5 9.5a10.5 10.5 0 1 0 0 13"></path>
+            <path class="g-bar" d="M24.5 16h-7"></path>
+            <path class="g-wave" d="M5.5 18h4l2-5.5 3.2 9 2.3-6H20"></path>
+          </svg>
         </div>
         <div>
-          <strong>DEPREM</strong>
-          <small>GÖZLEM MERKEZİ</small>
+          <small>Deprem Gözlem Merkezi</small>
         </div>
       </div>
 
       <nav class="view-switch" aria-label="Harita görünümü">
-        <button class="active" data-view="turkey">Türkiye</button>
-        <button data-view="world">Dünya</button>
+        <button class="active" data-view="turkey" aria-label="Türkiye deprem haritası">
+          <span class="turkey-flag" aria-hidden="true"><i></i><b></b></span>
+        </button>
+        <button data-view="world" aria-label="Dünya deprem haritası">
+          <span class="world-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" role="presentation">
+              <circle cx="14" cy="14" r="12" fill="#67aef5"/>
+              <path d="M4.2 9.2c2.4-.8 4.4-.6 5.8.7l-1 2.4 2.1 1.6-1.2 3.2-3.4-.2-1.7-2.6-1.5-2.4z" fill="#65b96b"/>
+              <path d="M12.4 3.3l3.1 1.1 1 2.3-2 1.4-2.7-.9-1.5-2z" fill="#65b96b"/>
+              <path d="M16.5 9.1l3.4 1 2.8 3.5-.9 3.2-3 1.3-1.5-2.4-2.1-1.5.4-2.7z" fill="#65b96b"/>
+              <path d="M10.8 18.7l2.4-.7 1.7 2.1-.7 4.2-2.2-.9-1.7-2.8z" fill="#65b96b"/>
+              <path d="M22.7 7.2l-1.3 1.7-2-.7.7-2.2z" fill="#65b96b"/>
+              <circle cx="14" cy="14" r="12" fill="none" stroke="#1d79bd" stroke-width="1"/>
+              <path d="M2.5 14h23M14 2v24M4.8 7.2c5.8 3.1 12.7 3.1 18.4 0M4.8 20.8c5.8-3.1 12.7-3.1 18.4 0" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".7"/>
+            </svg>
+          </span>
+        </button>
       </nav>
 
       <div class="status-block">
         <div class="live-status"><i></i> CANLI AKIŞ</div>
         <time id="updatedAt">--:--:--</time>
+        <button id="accountOpenButton" class="account-button" type="button" aria-label="Hesabım" title="Hesabım">◎</button>
+        <div class="language-switch" aria-label="Dil seçimi">
+          <button type="button" class="language-button active" data-language="tr" aria-label="Türkçe" title="Türkçe">
+            <span class="turkey-flag language-flag" aria-hidden="true"><i></i><b></b></span>
+          </button>
+          <button type="button" class="language-button" data-language="en" aria-label="English" title="English">
+            <span class="uk-flag language-flag" aria-hidden="true"><i></i></span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -75,8 +102,8 @@
           <span><i class="orange"></i> M4–4.9</span>
           <span><i class="red"></i> M5+</span>
         </div>
-        <button id="alertOpenButton" class="alert-open-button" title="Deprem e-posta uyarısı ayarla" hidden>
-          <span aria-hidden="true">✉</span><span class="alert-button-label">Uyarı Al</span><span class="alert-exclamation" aria-hidden="true">!</span>
+        <button id="alertOpenButton" class="alert-open-button" title="Konum bildirimlerini ayarla">
+          <span aria-hidden="true">◎</span><span class="alert-button-label">Bildirimi Aç</span>
         </button>
         <button id="refreshButton" class="refresh-button" title="Verileri yenile" aria-label="Verileri yenile">↻</button>
         <div id="errorBanner" class="error-banner" hidden></div>
@@ -88,16 +115,23 @@
         <div class="dialog-heading">
           <div>
             <span class="eyebrow">BİLDİRİM AYARLARI</span>
-            <h2>Deprem e-posta uyarısı</h2>
+            <h2>Yakınımdaki depremler</h2>
           </div>
           <button type="button" id="closeAlertDialog" class="dialog-close" aria-label="Kapat">×</button>
         </div>
-        <p class="dialog-intro">Türkiye'de veya dünyada seçtiğiniz büyüklük eşiğine ulaşan yeni depremler için e-posta al.</p>
-        <label class="email-label" for="alertEmail">Bildirim e-posta adresi</label>
-        <input id="alertEmail" name="email" type="email" autocomplete="email" value="" required />
+        <p class="dialog-intro">Konumunuza en fazla 50 km uzaklıkta olan seçilen büyüklükteki yeni depremleri bildirim olarak alın.</p>
+        <div class="location-card">
+          <span class="location-icon" aria-hidden="true">◎</span>
+          <div>
+            <strong id="locationLabel">Konum alınmadı</strong>
+            <small id="locationDetail">Konum izni cihazınızda istenir.</small>
+          </div>
+          <button type="button" id="locateButton" class="location-button">Konumu Al</button>
+        </div>
         <div class="magnitude-setting">
-          <label class="email-label" for="alertMinimumMagnitude">E-posta uyarısı eşiği</label>
+          <label class="setting-label" for="alertMinimumMagnitude">Bildirim büyüklük eşiği</label>
           <select id="alertMinimumMagnitude" name="minimumMagnitude">
+            <option value="2.5">M2.5+</option>
             <option value="3">M3+</option>
             <option value="4">M4+</option>
             <option value="5">M5+</option>
@@ -105,7 +139,7 @@
           <small>“+” işareti, seçilen büyüklükteki ve üzerindeki depremleri kapsar.</small>
         </div>
         <label class="toggle-row" for="alertEnabled">
-          <span><strong>E-posta uyarılarını etkinleştir</strong><small>Yeni depremler yaklaşık dakikada bir kontrol edilir.</small></span>
+          <span><strong>Yakın deprem bildirimlerini aç</strong><small>Uygulama açıkken deprem akışı dakikada bir kontrol edilir.</small></span>
           <input id="alertEnabled" name="enabled" type="checkbox" />
         </label>
         <p id="alertStatus" class="alert-status" role="status">Ayarlar kontrol ediliyor…</p>
@@ -113,7 +147,41 @@
           <button type="button" id="cancelAlertSettings" class="button-secondary">Vazgeç</button>
           <button type="submit" class="button-primary">Ayarları kaydet</button>
         </div>
-        <p class="dialog-note">Alıcı adresi ve eşik uygulama sunucusunda saklanır. E-posta iletimi için SMTP ayarları gerekir; SMTP parolası yalnızca sunucu ortamında tutulur.</p>
+        <p class="dialog-note">Konum ve tercihler yalnızca bu cihazda saklanır. iPhone/iPad'de sürekli bildirim için uygulama ana ekrana eklenmeli ve bildirim izni verilmelidir.</p>
+      </form>
+    </dialog>
+
+    <dialog id="accountDialog" class="account-dialog">
+      <form id="accountForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">HESAP</span>
+            <h2 id="accountTitle">Hesap oluştur</h2>
+          </div>
+          <button type="button" id="closeAccountDialog" class="dialog-close" aria-label="Kapat">×</button>
+        </div>
+        <p class="dialog-intro" id="accountIntro">E-posta ve şifrenizle hesap oluşturun. Sonra doğrulama e-postasını onaylayın.</p>
+        <label class="setting-label" for="accountEmail">E-posta adresi</label>
+        <input id="accountEmail" class="account-input" name="email" type="email" autocomplete="email" inputmode="email" required />
+        <label class="setting-label account-password-label" for="accountPassword">Şifre</label>
+        <input id="accountPassword" class="account-input" name="password" type="password" autocomplete="new-password" minlength="8" required />
+        <div id="verificationFields" hidden>
+          <label class="setting-label account-password-label" for="verificationCode">Doğrulama kodu</label>
+          <div class="verification-code-row" aria-label="6 haneli doğrulama kodu">
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Kod 1. rakam" />
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Kod 2. rakam" />
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Kod 3. rakam" />
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Kod 4. rakam" />
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Kod 5. rakam" />
+            <input class="verification-code-box" name="verificationCode" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Kod 6. rakam" />
+          </div>
+        </div>
+        <p id="accountStatus" class="alert-status" role="status"></p>
+        <div class="dialog-actions account-actions">
+          <button type="button" id="accountModeButton" class="button-secondary">Giriş yap</button>
+          <button type="submit" id="accountSubmitButton" class="button-primary">Hesap oluştur</button>
+        </div>
+        <p class="dialog-note" id="accountVerificationNote">Hesabınıza gelen doğrulama mailindeki 6 haneli kodu yukarıdaki kutulara girip hesabınızı doğrulamazsanız hesabınız aktif olmaz.</p>
       </form>
     </dialog>
 
