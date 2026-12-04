@@ -55,7 +55,16 @@ IOS_API_URL="https://api.example.com" npm run build:ios
 ios/App/App.xcworkspace
 ```
 
-App Store/TestFlight derlemesi için Codemagic iş akışı ve Apple hesap ayarları, environment groups ve gerekli backend yapılandırmaları [ana README'de](../README.md#codemagic-ile-app-store-derlemesi) açıklanmıştır.
+### Codemagic ile App Store/TestFlight
+
+1. Apple Developer Program üyeliğini etkinleştirin.
+2. Apple Developer portalında `com.genai.depremgozlem` için explicit App ID oluşturup **Push Notifications** capability'sini açın.
+3. App Store Connect'te bu Bundle ID ile uygulama kaydı oluşturun.
+4. App Store Connect'te **App Manager** erişimli API key üretin. Codemagic **Team integrations → Developer Portal** bölümünde ekleyip entegrasyon adını `genai_appstore` yapın. `.p8` anahtarını depoya koymayın.
+5. Codemagic'te `earthquake_backend` grubuna herkese açık HTTPS `IOS_API_URL`; `ios_appstore` grubuna `APP_VERSION=1.0` ekleyin. Biçimler için [`../.codemagic.env.example`](../.codemagic.env.example) dosyasına bakın.
+6. `codemagic.yaml` içindeki **iOS App Store** workflow'unu çalıştırın. Workflow imzalı IPA'yı üretip TestFlight'a yükler.
+
+Backend'i Codemagic ayrıca dağıtmaz. E-posta doğrulaması için backend'de SMTP; uygulama kapalıyken APNs bildirimi için APNs Team ID, Key ID ve özel anahtar yapılandırılmalıdır. Gizli anahtarları Git'e eklemeyin.
 
 ## Gizlilik ve destek
 
